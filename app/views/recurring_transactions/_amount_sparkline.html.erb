@@ -1,0 +1,21 @@
+<%# locals: (history:) %>
+<%# history: [[date, amount], ...], oldest first %>
+<% if history.size >= 2 %>
+  <% amounts = history.map(&:last) %>
+  <figure>
+    <svg viewBox="0 0 240 48" class="w-full h-12 text-link" role="img"
+         aria-label="<%= t("recurring_transactions.show.sparkline_description", count: history.size) %>"
+         preserveAspectRatio="none">
+      <polyline points="<%= sparkline_points(amounts) %>"
+                fill="none" stroke="currentColor" stroke-width="1.5"
+                stroke-linecap="round" stroke-linejoin="round"
+                vector-effect="non-scaling-stroke" />
+    </svg>
+    <figcaption class="flex items-center justify-between text-xs text-secondary mt-1">
+      <span><%= l(history.first.first, format: :short) %></span>
+      <span><%= l(history.last.first, format: :short) %></span>
+    </figcaption>
+  </figure>
+<% else %>
+  <p class="text-sm text-secondary"><%= t("recurring_transactions.show.no_history") %></p>
+<% end %>

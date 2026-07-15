@@ -1,0 +1,50 @@
+<%# locals: (date:, series_list:, month:) %>
+<%
+  in_month = date.month == month.month && date.year == month.year
+  today = date == Date.current
+  past = date < Date.current
+  max_markers = 3
+%>
+<div class="min-h-14 sm:min-h-20 p-1 sm:p-1.5 min-w-0 <%= in_month ? "bg-container" : "bg-surface" %> <%= "opacity-50" if in_month && past && !today %>">
+  <div class="flex justify-end">
+    <% if today %>
+      <time datetime="<%= date.iso8601 %>"
+            class="w-5 h-5 flex items-center justify-center rounded-full bg-inverse text-inverse text-xs font-medium"
+            aria-label="<%= t("recurring_transactions.calendar.today") %>">
+        <%= date.day %>
+      </time>
+    <% else %>
+      <time datetime="<%= date.iso8601 %>" class="text-xs <%= in_month ? "text-secondary" : "text-subdued" %>">
+        <%= date.day %>
+      </time>
+    <% end %>
+  </div>
+  <% if series_list.any? %>
+    <div class="mt-0.5 space-y-0.5">
+      <% series_list.first(max_markers).each do |series| %>
+        <% display_name = series.merchant.present? ? series.merchant.name : series.name %>
+        <% amount = format_money(Money.new(series.calendar_amount.abs, series.currency)) %>
+        <%= link_to recurring_transaction_path(series),
+            data: { turbo_frame: "drawer", turbo_prefetch: false },
+            title: "#{display_name} · #{amount}",
+            class: "flex items-center gap-1 rounded px-0.5 py-px hover:bg-surface-hover min-w-0" do %>
+          <% if series.merchant&.logo_url.present? %>
+            <%= image_tag Setting.transform_brand_fetch_url(series.merchant.logo_url),
+                class: "w-3.5 h-3.5 rounded-full shrink-0",
+                alt: display_name,
+                loading: "lazy" %>
+          <% else %>
+            <span class="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" aria-hidden="true"></span>
+          <% end %>
+          <span class="hidden sm:inline text-[11px] text-secondary truncate privacy-sensitive"><%= amount %></span>
+          <span class="sr-only"><%= display_name %></span>
+        <% end %>
+      <% end %>
+      <% if series_list.size > max_markers %>
+        <p class="text-[11px] text-subdued px-0.5 truncate">
+          <%= t("recurring_transactions.calendar.more_count", count: series_list.size - max_markers) %>
+        </p>
+      <% end %>
+    </div>
+  <% end %>
+</div>

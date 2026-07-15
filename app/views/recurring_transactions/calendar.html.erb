@@ -1,0 +1,91 @@
+<%= content_for :page_title, t(".title") %>
+<%= content_for :page_actions do %>
+  <%= render DS::Link.new(
+    text: t(".back_to_list"),
+    icon: "list",
+    variant: "outline",
+    href: recurring_transactions_path
+  ) %>
+<% end %>
+
+<%= turbo_frame_tag "recurring_calendar" do %>
+  <div class="space-y-4 flex flex-col">
+    <div class="bg-container rounded-xl shadow-border-xs p-4">
+      <h2 class="text-sm font-medium text-primary mb-3"><%= t(".due_this_week") %></h2>
+      <% if @due_this_week.any? %>
+        <ul class="space-y-1">
+          <% @due_this_week.each do |date, series| %>
+            <% display_name = series.merchant.present? ? series.merchant.name : series.name %>
+            <li>
+              <%= link_to recurring_transaction_path(series),
+                  data: { turbo_frame: "drawer", turbo_prefetch: false },
+                  class: "flex items-center gap-3 p-2 rounded-lg hover:bg-surface-hover min-w-0" do %>
+                <% if series.merchant&.logo_url.present? %>
+                  <%= image_tag Setting.transform_brand_fetch_url(series.merchant.logo_url),
+                      class: "w-6 h-6 rounded-full shrink-0",
+                      loading: "lazy" %>
+                <% else %>
+                  <%= render DS::FilledIcon.new(
+                    variant: :text,
+                    text: display_name,
+                    size: "sm",
+                    rounded: true
+                  ) %>
+                <% end %>
+                <span class="text-sm font-medium text-primary truncate"><%= display_name %></span>
+                <span class="text-xs text-secondary shrink-0"><%= l(date, format: :short) %></span>
+                <span class="text-sm font-medium text-primary privacy-sensitive ml-auto shrink-0">
+                  <%= format_money(Money.new(series.calendar_amount.abs, series.currency)) %>
+                </span>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t(".no_due_this_week") %></p>
+      <% end %>
+    </div>
+
+    <div class="bg-container rounded-xl shadow-border-xs p-4 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1">
+          <%= link_to calendar_recurring_transactions_path(month: (@month - 1.month).strftime("%Y-%m")),
+              class: "p-1.5 rounded-lg hover:bg-surface-hover text-secondary hover:text-primary",
+              aria: { label: t(".prev_month") } do %>
+            <%= icon "chevron-left", size: "sm" %>
+          <% end %>
+          <h2 class="text-primary font-medium min-w-32 text-center"><%= l(@month, format: :month_year) %></h2>
+          <%= link_to calendar_recurring_transactions_path(month: (@month + 1.month).strftime("%Y-%m")),
+              class: "p-1.5 rounded-lg hover:bg-surface-hover text-secondary hover:text-primary",
+              aria: { label: t(".next_month") } do %>
+            <%= icon "chevron-right", size: "sm" %>
+          <% end %>
+        </div>
+        <p class="text-sm text-secondary">
+          <%= t(".total_expected") %>
+          <span class="font-medium text-primary privacy-sensitive"><%= format_money(@calendar.total_expected_money) %></span>
+        </p>
+      </div>
+
+      <div class="min-w-0">
+        <div class="grid grid-cols-7 mb-1">
+          <% @calendar.weeks.first.each do |day| %>
+            <div class="text-center text-xs font-medium text-secondary uppercase py-1">
+              <%= t("date.abbr_day_names")[day.wday] %>
+            </div>
+          <% end %>
+        </div>
+        <div class="grid grid-cols-7 gap-px bg-divider border border-divider rounded-lg overflow-hidden">
+          <% @calendar.weeks.each do |week| %>
+            <% week.each do |date| %>
+              <%= render "recurring_transactions/calendar_day",
+                  date: date,
+                  series_list: @calendar.occurrences_by_date[date] || [],
+                  month: @month %>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+<% end %>

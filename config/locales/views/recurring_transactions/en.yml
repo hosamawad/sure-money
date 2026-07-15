@@ -55,6 +55,30 @@ en:
       monthly: Monthly
       quarterly: Quarterly
       annually: Annually
+    calendar_link: Calendar
+    calendar:
+      title: Bill Calendar
+      back_to_list: All recurring
+      due_this_week: Due this week
+      no_due_this_week: Nothing due in the next 7 days.
+      prev_month: Previous month
+      next_month: Next month
+      total_expected: "Expected this month:"
+      today: Today
+      more_count: "+%{count} more"
+    show:
+      overview: Overview
+      amount_label: Amount
+      frequency_label: Frequency
+      next_date_label: Next expected date
+      last_occurrence_label: Last occurrence
+      account_label: Account
+      status_label: Status
+      amount_history: Amount history
+      no_history: Not enough history yet to chart this charge.
+      sparkline_description:
+        one: Amount history of the last %{count} charge
+        other: Amount history of the last %{count} charges
     transfer_marked_as_recurring: Transfer marked as recurring
     transfer_already_exists: A recurring transfer already exists for this account pair
     transfer_creation_failed: Failed to create recurring transfer. Please check the transfer details and try again.

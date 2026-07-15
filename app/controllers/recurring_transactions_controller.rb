@@ -9,6 +9,30 @@ class RecurringTransactionsController < ApplicationController
     @family = Current.family
   end
 
+  def show
+    @recurring_transaction = Current.family.recurring_transactions
+                                    .accessible_by(Current.user)
+                                    .includes(:merchant, :account)
+                                    .find(params[:id])
+
+    # Last ~12 real occurrences, oldest first, for the amount-history sparkline.
+    @amount_history = @recurring_transaction.matching_transactions
+                                            .first(12)
+                                            .reverse
+                                            .map { |entry| [ entry.date, entry.amount ] }
+  end
+
+  def calendar
+    @month = parse_month_param(params[:month]) || Date.current.beginning_of_month
+
+    scope = Current.family.recurring_transactions
+                          .accessible_by(Current.user)
+                          .includes(:merchant)
+
+    @calendar = RecurringTransaction::Calendar.new(scope, @month)
+    @due_this_week = RecurringTransaction::Calendar.due_this_week(scope)
+  end
+
   def update_settings
     Current.family.update!(recurring_settings_params)
 
@@ -73,5 +97,14 @@ class RecurringTransactionsController < ApplicationController
 
     def recurring_settings_params
       { recurring_transactions_disabled: params[:recurring_transactions_disabled] == "true" }
+    end
+
+    # ?month=YYYY-MM -> beginning-of-month Date, or nil if absent/unparsable
+    # (falls back to the current month).
+    def parse_month_param(value)
+      return nil if value.blank?
+      Date.strptime(value, "%Y-%m").beginning_of_month
+    rescue ArgumentError, TypeError
+      nil
     end
 end

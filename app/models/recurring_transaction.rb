@@ -402,6 +402,56 @@ class RecurringTransaction < ApplicationRecord
     end
   end
 
+  # Cap on the number of stepping iterations occurrences_between will take,
+  # in either the fast-forward phase or the emission phase. Guards against an
+  # unbounded loop if a row's data is malformed (e.g. a frequency that never
+  # advances). 60 monthly steps is 5 years -- comfortably more than any
+  # legitimate stale next_expected_date -- and 60 weekly steps is ~14 months.
+  OCCURRENCES_BETWEEN_ITERATION_CAP = 60
+
+  # Projects this series' expected charge dates within an arbitrary date
+  # window, for the bill calendar. Steps forward from next_expected_date
+  # using calculate_next_expected_date (the single source of truth for
+  # frequency/month-end date math -- see that method), so every cadence and
+  # clamping rule it handles is honored here too.
+  #
+  # Backward-compatible with stale rows: if next_expected_date already
+  # precedes range_start (e.g. a row that hasn't had its cursor advanced in a
+  # while), fast-forwards cycle-by-cycle until it lands inside the window
+  # before emitting anything.
+  def occurrences_between(range_start, range_end)
+    range_start = range_start.to_date
+    range_end = range_end.to_date
+    return [] if range_end < range_start
+    return [] if next_expected_date.nil?
+
+    current_date = next_expected_date.to_date
+    iterations = 0
+
+    while current_date < range_start && iterations < OCCURRENCES_BETWEEN_ITERATION_CAP
+      current_date = calculate_next_expected_date(current_date)
+      iterations += 1
+    end
+
+    occurrences = []
+    while current_date <= range_end && iterations < OCCURRENCES_BETWEEN_ITERATION_CAP
+      occurrences << current_date
+      current_date = calculate_next_expected_date(current_date)
+      iterations += 1
+    end
+
+    occurrences
+  end
+
+  # Display amount for calendar/list summaries: the running average when a
+  # manual row tracks variance, otherwise the fixed amount. Public wrapper
+  # around the private display_cost_amount so callers outside this class
+  # (e.g. RecurringTransaction::Calendar) share the same manual-variance
+  # logic as the cost helpers below instead of re-deriving it.
+  def calendar_amount
+    display_cost_amount
+  end
+
   # Get the projected transaction for display
   def projected_entry
     return nil unless active?
