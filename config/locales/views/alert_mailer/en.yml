@@ -1,0 +1,6 @@
+---
+en:
+  alert_mailer:
+    insight_alert:
+      cta: Open %{product_name}
+      reason: You're receiving this because financial alerts are enabled for your household.

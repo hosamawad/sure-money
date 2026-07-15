@@ -1,0 +1,27 @@
+<%= content_for :page_title, t(".page_title") %>
+<%= settings_section title: t(".alerts_title"), subtitle: t(".alerts_subtitle") do %>
+  <%= styled_form_with model: @family, url: settings_notifications_path, method: :patch, class: "space-y-4" do |form| %>
+    <label for="family_notify_by_email" class="flex cursor-pointer items-center gap-4 justify-between">
+      <div class="text-sm space-y-1">
+        <p class="text-primary font-medium"><%= t(".email_label") %></p>
+        <p class="text-secondary"><%= t(".email_description") %></p>
+      </div>
+      <%= form.toggle :notify_by_email %>
+    </label>
+    <label for="family_notify_by_ntfy" class="flex cursor-pointer items-center gap-4 justify-between">
+      <div class="text-sm space-y-1">
+        <p class="text-primary font-medium"><%= t(".ntfy_label") %></p>
+        <p class="text-secondary"><%= t(".ntfy_description") %></p>
+      </div>
+      <%= form.toggle :notify_by_ntfy %>
+    </label>
+    <%= form.text_field :ntfy_topic,
+        label: t(".ntfy_topic_label"),
+        placeholder: t(".ntfy_topic_placeholder") %>
+    <%= form.text_field :ntfy_server_url,
+        label: t(".ntfy_server_url_label"),
+        placeholder: Notification::Ntfy::DEFAULT_SERVER_URL %>
+    <p class="text-xs text-secondary"><%= t(".ntfy_server_url_hint", default_server: Notification::Ntfy::DEFAULT_SERVER_URL) %></p>
+    <%= form.submit t(".save") %>
+  <% end %>
+<% end %>

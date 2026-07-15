@@ -1,6 +1,8 @@
 require "test_helper"
 
 class GenerateInsightsJobTest < ActiveJob::TestCase
+  include ActionMailer::TestHelper
+
   setup do
     @family = families(:dylan_family)
   end
@@ -156,6 +158,40 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
     assert_nil insight.read_at
   end
 
+  test "delivers new deliverable insights out of app and does not redeliver unchanged ones" do
+    @family.update!(notify_by_email: true)
+    # The fixture warning is already active; stamp it so only the freshly
+    # generated insight is delivered.
+    insights(:cash_flow_warning).update!(delivered_at: 1.day.ago)
+    stub_generated([ deliverable_generated_insight ])
+
+    # 1 insight x 2 family users
+    assert_enqueued_emails 2 do
+      GenerateInsightsJob.perform_now(family_id: @family.id)
+    end
+
+    insight = @family.insights.find_by(dedup_key: "spending_anomaly:test-cat:2026-07")
+    assert insight.delivered_at.present?
+
+    # Same numbers on the next run: no redelivery.
+    assert_no_enqueued_emails do
+      GenerateInsightsJob.perform_now(family_id: @family.id)
+    end
+  end
+
+  test "materially changed insight redelivers" do
+    @family.update!(notify_by_email: true)
+    insights(:cash_flow_warning).update!(delivered_at: 1.day.ago)
+    stub_generated([ deliverable_generated_insight ])
+    GenerateInsightsJob.perform_now(family_id: @family.id)
+
+    stub_generated([ deliverable_generated_insight(projected: 900.0) ])
+
+    assert_enqueued_emails 2 do
+      GenerateInsightsJob.perform_now(family_id: @family.id)
+    end
+  end
+
   private
     def stub_generated(generated_insights, succeeded_types: nil)
       result = Insight::GeneratorRegistry::Result.new(
@@ -180,6 +216,23 @@ class GenerateInsightsJobTest < ActiveJob::TestCase
         period_start: nil,
         period_end: nil,
         dedup_key: "idle_cash:test-account:2026-07"
+      )
+    end
+
+    # A deliverable-type insight (see Insight::Deliverer::DELIVERABLE_TYPES);
+    # `projected` feeds metadata, so changing it is a material change.
+    def deliverable_generated_insight(projected: 500.0)
+      Insight::Generator::GeneratedInsight.new(
+        insight_type: "spending_anomaly",
+        priority: "medium",
+        title: "Dining spending is trending up",
+        template_key: "spending_anomaly.above",
+        facts: { category: "Dining", projected_spend: "$#{projected.to_i}", deviation_pct: 40, baseline_spend: "$350" },
+        metadata: { category_id: "test-cat", direction: "above", projected: projected },
+        currency: "USD",
+        period_start: nil,
+        period_end: nil,
+        dedup_key: "spending_anomaly:test-cat:2026-07"
       )
     end
 end

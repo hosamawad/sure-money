@@ -31,6 +31,9 @@ class GenerateInsightsJob < ApplicationJob
           result = Insight::GeneratorRegistry.new(family).generate_all
           upsert_insights(family, result.insights)
           expire_stale_insights(family, result)
+          # Created rows and materially-changed rows are the ones with a nil
+          # delivered_at; the Deliverer stamps them so nothing re-sends.
+          Insight::Deliverer.new(family).deliver(family.insights.active.where(delivered_at: nil))
         end
       end
 
@@ -107,7 +110,8 @@ class GenerateInsightsJob < ApplicationJob
             period_end: generated.period_end,
             generated_at: Time.current,
             read_at: nil,
-            dismissed_at: nil
+            dismissed_at: nil,
+            delivered_at: nil
           )
         elsif existing.expired?
           # The condition cleared earlier and has now returned with the same

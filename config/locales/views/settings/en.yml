@@ -119,6 +119,22 @@ en:
         dashboard_two_column_description: Display dashboard widgets in two columns on large screens, with per-widget width and height controls in each widget's header. When off, widgets stack in a single column.
         split_grouped_title: Group split transactions
         split_grouped_description: Show split transactions grouped under their parent in the transaction list. When off, split children appear as individual rows.
+    notifications:
+      show:
+        page_title: Notifications
+        alerts_title: Financial alerts
+        alerts_subtitle: Get important insights, like unusual spending or a low cash balance, outside the app.
+        email_label: Email alerts
+        email_description: Email new alerts to every member of your household.
+        ntfy_label: Push alerts via ntfy
+        ntfy_description: Send a push notification through ntfy when a new alert appears.
+        ntfy_topic_label: ntfy topic
+        ntfy_topic_placeholder: e.g. my-family-finances
+        ntfy_server_url_label: ntfy server URL
+        ntfy_server_url_hint: Leave blank to use %{default_server}. Set this only if you run your own ntfy server.
+        save: Save
+      update:
+        success: Notification settings updated.
     preferences:
       show:
         country: Country
@@ -266,6 +282,7 @@ en:
       accounts_label: Accounts
       advanced_section_title: Advanced
       ai_prompts_label: AI Prompts
+      notifications_label: Notifications
       api_key_label: API Keys
       payment_label: Payment
       categories_label: Categories
