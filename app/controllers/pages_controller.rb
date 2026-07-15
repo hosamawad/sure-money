@@ -13,6 +13,7 @@ class PagesController < ApplicationController
     # masonry can't backfill (dense placement needs a later card short enough
     # to fit beside it, and none is). Users who pair it manually can go half.
     "insights_feed"      => { col_span: "full",   grow: false, min_height: 0, width_toggle: true },
+    "left_to_spend"      => { col_span: "single", grow: false, min_height: 0 },
     "cashflow_sankey"    => { col_span: "full",   grow: false, min_height: 384, width_toggle: true },
     "outflows_donut"     => { col_span: "single", grow: false, min_height: 0 },
     "investment_summary" => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
@@ -47,6 +48,7 @@ class PagesController < ApplicationController
     @cashflow_sankey_data = build_cashflow_sankey_data(net_totals, income_totals, expense_totals, family_currency)
     @outflows_data = build_outflows_donut_data(net_totals)
     @feed_insights = Current.family.insights.visible.ordered.limit(3)
+    @current_budget = Budget.find_or_bootstrap(Current.family, start_date: Date.current, user: Current.user)
 
     @dashboard_sections = build_dashboard_sections
 
@@ -117,6 +119,17 @@ class PagesController < ApplicationController
           layout: section_layout("insights_feed"),
           locals: { insights: @feed_insights },
           visible: @feed_insights.any?,
+          collapsible: true
+        },
+        {
+          key: "left_to_spend",
+          title: "pages.dashboard.left_to_spend.title",
+          partial: "pages/dashboard/left_to_spend",
+          layout: section_layout("left_to_spend"),
+          locals: { budget: @current_budget },
+          # Always visible: with a configured budget it's the headline number,
+          # without one it's the call-to-action to set a budget up.
+          visible: true,
           collapsible: true
         },
         {

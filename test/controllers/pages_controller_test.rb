@@ -43,7 +43,36 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal previous_height, @user.reload.dashboard_section_height("net_worth_chart")
   end
 
+  test "dashboard renders left to spend section with a configured budget" do
+    budget = budgets(:one) # current month, budgeted_spending set
+
+    get root_path
+
+    assert_response :ok
+    assert_select "[data-section-key='left_to_spend']" do
+      assert_select "p", text: I18n.t("pages.dashboard.left_to_spend.subtitle")
+      assert_select "a[href=?]", budget_path(budget), text: I18n.t("pages.dashboard.left_to_spend.view_budget")
+    end
+  end
+
+  test "dashboard renders left to spend empty state without a configured budget" do
+    budgets(:one).update!(budgeted_spending: nil)
+
+    get root_path
+
+    assert_response :ok
+    assert_select "[data-section-key='left_to_spend']" do
+      assert_select "p", text: I18n.t("pages.dashboard.left_to_spend.empty_title")
+      assert_select "a", text: I18n.t("pages.dashboard.left_to_spend.setup_budget")
+    end
+  end
+
   test "dashboard memoizes income statement period totals while rendering" do
+    # The left-to-spend widget computes totals for the budget's own month-long
+    # period; blank the budget so this test keeps measuring only the dashboard
+    # period's memoization.
+    budgets(:one).update!(budgeted_spending: nil)
+
     income_statement = IncomeStatement.new(@family)
     IncomeStatement.stubs(:new).returns(income_statement)
 
