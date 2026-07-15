@@ -18,6 +18,7 @@ class Insight < ApplicationRecord
     idle_cash
     budget_at_risk
     budget_on_track
+    stale_sync
   ].freeze
 
   enum :status, { active: "active", read: "read", dismissed: "dismissed", expired: "expired" }
