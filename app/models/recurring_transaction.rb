@@ -12,11 +12,22 @@ class RecurringTransaction < ApplicationRecord
   monetize :expected_amount_avg, allow_nil: true
 
   enum :status, { active: "active", inactive: "inactive" }
+  enum :frequency, { weekly: "weekly", monthly: "monthly", quarterly: "quarterly", annually: "annually" }
+
+  # A row is considered stale after ~2 missed cycles for its cadence (with a
+  # small grace window for the longer cadences).
+  INACTIVITY_WINDOWS = {
+    "weekly" => 3.weeks,
+    "monthly" => 2.months,
+    "quarterly" => 6.months + 2.weeks,
+    "annually" => 2.years + 1.month
+  }.freeze
 
   validates :amount, presence: true
   validates :currency, presence: true
   validates :expected_day_of_month, presence: true, numericality: { greater_than: 0, less_than_or_equal_to: 31 }
   validates :status, presence: true, inclusion: { in: statuses.keys }
+  validates :frequency, presence: true, inclusion: { in: frequencies.keys }
   validates :occurrence_count, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validate :merchant_or_name_present
   validate :amount_variance_consistency
@@ -68,6 +79,7 @@ class RecurringTransaction < ApplicationRecord
 
   scope :for_family, ->(family) { where(family: family) }
   scope :expected_soon, -> { active.where("next_expected_date <= ?", 1.month.from_now) }
+  scope :with_family_currency, ->(family) { where(currency: family.currency) }
   scope :accessible_by, ->(user) {
     accessible_account_ids = Account.accessible_by(user).select(:id)
     # A recurring row is accessible when:
@@ -99,6 +111,30 @@ class RecurringTransaction < ApplicationRecord
   def self.cleanup_stale_for(family)
     Cleaner.new(family).cleanup_stale_transactions
   end
+
+  # Sum per-row normalized costs into a single Money.
+  #
+  # LIMITATION: mixing currencies would require per-row FX conversion, so these
+  # totals assume a single-currency relation. Callers should pre-scope with
+  # `.with_family_currency(family)`; rows in other currencies are ignored so a
+  # stray foreign-currency row can't silently corrupt the total.
+  def self.total_monthly_cost(relation)
+    sum_normalized_costs(relation, :monthly_estimated_cost)
+  end
+
+  def self.total_annualized_cost(relation)
+    sum_normalized_costs(relation, :annualized_cost)
+  end
+
+  def self.sum_normalized_costs(relation, cost_method)
+    rows = relation.to_a
+    currency = rows.first&.currency || Money.default_currency.iso_code
+    total = rows.sum(BigDecimal("0")) do |row|
+      row.currency == currency ? row.public_send(cost_method).amount : 0
+    end
+    Money.new(total, currency)
+  end
+  private_class_method :sum_normalized_costs
 
   # Create a manual recurring transfer from an existing Transfer pair.
   # Mirrors `create_from_transaction` but populates source + destination
@@ -266,7 +302,7 @@ class RecurringTransaction < ApplicationRecord
 
     # Amount/cadence-scoped Transaction entries on this account (or family).
     base = account.present? ? account.entries : family.entries
-    entries = day_of_month_scope(
+    entries = cadence_window_scope(
       amount_window_scope(base.where(entryable_type: "Transaction").where(currency: currency))
     ).order(date: :desc)
 
@@ -290,9 +326,17 @@ class RecurringTransaction < ApplicationRecord
   # Check if this recurring transaction should be marked inactive
   def should_be_inactive?
     return false if last_occurrence_date.nil?
-    # Manual recurring transactions have a longer threshold
-    threshold = manual? ? 6.months.ago : 2.months.ago
-    last_occurrence_date < threshold
+    last_occurrence_date < inactivity_threshold_date
+  end
+
+  # Latest date a matching occurrence must have happened for the row to still
+  # count as active. Frequency sets the base window (~2 missed cycles); manual
+  # rows keep their historically longer 6-month grace unless the cadence
+  # window is longer still (quarterly/annually).
+  def inactivity_threshold_date
+    window = INACTIVITY_WINDOWS.fetch(frequency, 2.months)
+    window = [ window, 6.months ].max if manual?
+    window.ago.to_date
   end
 
   # Mark as inactive
@@ -342,17 +386,19 @@ class RecurringTransaction < ApplicationRecord
     self.expected_amount_avg = expected_amount_avg + ((transaction_amount - expected_amount_avg) / (n + 1))
   end
 
-  # Calculate the next expected date based on the last occurrence
+  # Calculate the next expected date based on the last occurrence,
+  # advancing by one cycle of this row's frequency.
   def calculate_next_expected_date(from_date = last_occurrence_date)
-    # Start with next month
-    next_month = from_date.next_month
-
-    # Try to use the expected day of month
-    begin
-      Date.new(next_month.year, next_month.month, expected_day_of_month)
-    rescue ArgumentError
-      # If day doesn't exist in month (e.g., 31st in February), use last day of month
-      next_month.end_of_month
+    from_date = from_date.to_date
+    case frequency
+    when "weekly"
+      from_date + 7.days
+    when "quarterly"
+      date_on_expected_day(from_date >> 3)
+    when "annually"
+      date_on_expected_day(from_date >> 12)
+    else
+      date_on_expected_day(from_date >> 1)
     end
   end
 
@@ -372,6 +418,7 @@ class RecurringTransaction < ApplicationRecord
       date: next_expected_date,
       amount: display_amount,
       currency: currency,
+      frequency: frequency,
       merchant: merchant,
       name: merchant.present? ? merchant.name : name,
       recurring: true,
@@ -386,7 +433,96 @@ class RecurringTransaction < ApplicationRecord
     )
   end
 
+  # ----- Cost helpers (dashboard "what does this cost me?" figures) -----
+
+  # Estimated cost per month, normalized across cadences. Returns Money.
+  def monthly_estimated_cost
+    base = display_cost_amount
+    normalized = case frequency
+    when "weekly" then base * 52 / 12
+    when "quarterly" then base / 3
+    when "annually" then base / 12
+    else base
+    end
+    Money.new(normalized, currency)
+  end
+
+  # Estimated cost per year, normalized across cadences. Returns Money.
+  def annualized_cost
+    base = display_cost_amount
+    normalized = case frequency
+    when "weekly" then base * 52
+    when "monthly" then base * 12
+    when "quarterly" then base * 4
+    else base
+    end
+    Money.new(normalized, currency)
+  end
+
+  # ----- Price helpers (price-hike alerts) -----
+
+  def latest_occurrence_amount
+    recent_occurrence_amounts.first
+  end
+
+  def previous_occurrence_amount
+    recent_occurrence_amounts.second
+  end
+
+  # Latest charge exceeds the previous one by more than 5%.
+  def price_increased?
+    latest = latest_occurrence_amount
+    previous = previous_occurrence_amount
+    return false if latest.nil? || previous.nil? || previous.zero?
+
+    price_increase_percent > 5
+  end
+
+  def price_increase_percent
+    latest = latest_occurrence_amount
+    previous = previous_occurrence_amount
+    return 0 if latest.nil? || previous.nil? || previous.zero?
+
+    # previous.abs keeps the sign meaningful for income rows (negative
+    # amounts): a larger charge always yields a positive percentage.
+    ((latest - previous) / previous.abs * 100).round(2)
+  end
+
   private
+    # Display amount used for cost projections: the running average when a
+    # manual row tracks variance, otherwise the fixed amount (mirrors the
+    # display logic in projected_entry).
+    def display_cost_amount
+      manual? && expected_amount_avg.present? ? expected_amount_avg : amount
+    end
+
+    # Amounts of the two most recent occurrences, newest first, in a single
+    # query. Unlike matching_transactions this intentionally skips the amount
+    # window: a price hike falls outside the expected amount, which is exactly
+    # what the price helpers exist to detect.
+    def recent_occurrence_amounts
+      @recent_occurrence_amounts ||= begin
+        entries = if transfer?
+          transfer_matching_transactions.limit(2)
+        else
+          base = account.present? ? account.entries : family.entries
+          scope = cadence_window_scope(
+            base.where(entryable_type: "Transaction").where(currency: currency)
+          ).order(date: :desc)
+
+          if merchant_id.present?
+            scope
+              .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id")
+              .where(transactions: { merchant_id: merchant_id })
+              .limit(2)
+          else
+            scope.where(name: name).limit(2)
+          end
+        end
+
+        entries.map(&:amount)
+      end
+    end
     # Issue #1590: a recurring transfer's future occurrences rarely share the
     # seed's name (user free-text, importer wording, the auto-matcher's
     # "Transfer to ..."), so name-based matching returns [] and the Cleaner
@@ -398,7 +534,7 @@ class RecurringTransaction < ApplicationRecord
     def transfer_matching_transactions
       return Entry.none unless account && destination_account
 
-      outflow_entries = day_of_month_scope(
+      outflow_entries = cadence_window_scope(
         amount_window_scope(account.entries.where(entryable_type: "Transaction").where(currency: currency))
       ).order(date: :desc)
 
@@ -421,11 +557,36 @@ class RecurringTransaction < ApplicationRecord
       end
     end
 
+    # Entries in this row's cadence window: day-of-week ±1 for weekly rows,
+    # day-of-month ±2 for everything else (monthly/quarterly/annual charges
+    # land on roughly the same day of the month).
+    def cadence_window_scope(relation)
+      weekly? ? day_of_week_scope(relation) : day_of_month_scope(relation)
+    end
+
     # Entries whose day-of-month lands within ±2 days of the expected day.
     def day_of_month_scope(relation)
       relation.where("EXTRACT(DAY FROM entries.date) BETWEEN ? AND ?",
                      [ expected_day_of_month - 2, 1 ].max,
                      [ expected_day_of_month + 2, 31 ].min)
+    end
+
+    # Entries whose day-of-week lands within ±1 day of the expected weekday
+    # (derived from the last occurrence, since weekly cadence has no
+    # meaningful day-of-month).
+    def day_of_week_scope(relation)
+      expected_wday = (last_occurrence_date || next_expected_date).wday
+      allowed_wdays = [ (expected_wday - 1) % 7, expected_wday, (expected_wday + 1) % 7 ]
+      relation.where("EXTRACT(DOW FROM entries.date) IN (?)", allowed_wdays)
+    end
+
+    # Same month-arithmetic rule the monthly path has always used: prefer the
+    # expected day, fall back to end-of-month when the day doesn't exist
+    # (e.g. the 31st in February).
+    def date_on_expected_day(month_date)
+      Date.new(month_date.year, month_date.month, expected_day_of_month)
+    rescue ArgumentError
+      month_date.end_of_month
     end
 
     def monetizable_currency

@@ -49,6 +49,12 @@ refresh_demo_family:
   queue: "scheduled"
   description: "Refreshes demo family data and emails super admins with daily usage summary"
 
+maintain_recurring_transactions:
+  cron: "30 5 * * *" # daily at 5:30 AM UTC, before insight generation at 6:00 AM
+  class: "RecurringTransactionsMaintenanceJob"
+  queue: "scheduled"
+  description: "Retires stale recurring transactions and re-runs pattern identification for all families"
+
 generate_insights:
   cron: "0 6 * * *" # daily at 6:00 AM UTC, after the nightly cleanup jobs
   class: "GenerateInsightsJob"

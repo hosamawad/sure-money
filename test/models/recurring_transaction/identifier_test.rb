@@ -466,7 +466,130 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
     assert_not @identifier.send(:days_cluster_together?, days)
   end
 
+  # ----- Multi-cadence classification -----
+
+  test "classifies weekly cadence from ~7 day intervals" do
+    account = @family.accounts.first
+    merchant = merchants(:netflix)
+    last_date = Date.current - 3.days
+
+    4.times do |i|
+      create_cadence_entry(account: account, date: last_date - (i * 7).days, amount: 12.50, name: "Weekly Box", merchant: merchant)
+    end
+
+    assert_equal 1, @identifier.identify_recurring_patterns
+
+    recurring = @family.recurring_transactions.sole
+    assert_equal "weekly", recurring.frequency
+    assert_equal 4, recurring.occurrence_count
+    assert_equal last_date, recurring.last_occurrence_date
+    assert_equal last_date + 7.days, recurring.next_expected_date
+    assert_equal last_date.day, recurring.expected_day_of_month
+  end
+
+  test "does not create a weekly pattern when the last occurrence is stale" do
+    account = @family.accounts.first
+    last_date = Date.current - 30.days # beyond the 21-day weekly recency window
+
+    4.times do |i|
+      create_cadence_entry(account: account, date: last_date - (i * 7).days, amount: 12.50, name: "Stopped Weekly Box")
+    end
+
+    assert_equal 0, @identifier.identify_recurring_patterns
+    assert_equal 0, @family.recurring_transactions.count
+  end
+
+  test "classifies quarterly cadence from ~91 day intervals" do
+    account = @family.accounts.first
+    merchant = merchants(:netflix)
+    last_date = Date.current - 20.days
+    dates = [ last_date - 273.days, last_date - 182.days, last_date - 91.days, last_date ]
+
+    dates.each do |date|
+      create_cadence_entry(account: account, date: date, amount: 89.99, name: "Quarterly Dues", merchant: merchant)
+    end
+
+    assert_equal 1, @identifier.identify_recurring_patterns
+
+    recurring = @family.recurring_transactions.sole
+    assert_equal "quarterly", recurring.frequency
+    assert_equal 4, recurring.occurrence_count
+    assert_equal last_date, recurring.last_occurrence_date
+    assert_includes (last_date + 85.days)..(last_date + 97.days), recurring.next_expected_date
+  end
+
+  test "classifies annual cadence from two occurrences ~a year apart with identical amounts" do
+    account = @family.accounts.first
+    last_date = Date.current - 30.days
+
+    [ last_date - 365.days, last_date ].each do |date|
+      create_cadence_entry(account: account, date: date, amount: 120.00, name: "Annual Domain Renewal")
+    end
+
+    assert_equal 1, @identifier.identify_recurring_patterns
+
+    recurring = @family.recurring_transactions.sole
+    assert_equal "annually", recurring.frequency
+    assert_equal 2, recurring.occurrence_count
+    assert_equal last_date, recurring.last_occurrence_date
+    assert_equal last_date >> 12, recurring.next_expected_date
+  end
+
+  test "does not classify two occurrences outside the annual interval band" do
+    account = @family.accounts.first
+    last_date = Date.current - 30.days
+
+    [ last_date - 300.days, last_date ].each do |date|
+      create_cadence_entry(account: account, date: date, amount: 120.00, name: "Two Random Charges")
+    end
+
+    assert_equal 0, @identifier.identify_recurring_patterns
+    assert_equal 0, @family.recurring_transactions.count
+  end
+
+  test "monthly detection keeps the original 3-month window for occurrence counting" do
+    account = @family.accounts.first
+
+    (0..5).each do |months_ago|
+      create_cadence_entry(
+        account: account,
+        date: months_ago.months.ago.beginning_of_month + 9.days, # Day 10
+        amount: 42.00,
+        name: "Long Running Monthly"
+      )
+    end
+
+    assert_equal 1, @identifier.identify_recurring_patterns
+
+    recurring = @family.recurring_transactions.sole
+    assert_equal "monthly", recurring.frequency
+    assert_equal 3, recurring.occurrence_count, "occurrence_count must stay scoped to the original 3-month window"
+  end
+
+  test "monthly identification still sets monthly frequency by default" do
+    account = @family.accounts.first
+
+    create_name_pattern_entries(account: account, name: "Plain Monthly", amount: 9.99, day: 5)
+
+    assert_equal 1, @identifier.identify_recurring_patterns
+    assert_equal "monthly", @family.recurring_transactions.sole.frequency
+  end
+
   private
+    def create_cadence_entry(account:, date:, amount:, name:, merchant: nil)
+      transaction = Transaction.create!(
+        merchant: merchant,
+        category: categories(:food_and_drink)
+      )
+      account.entries.create!(
+        date: date,
+        amount: amount,
+        currency: "USD",
+        name: name,
+        entryable: transaction
+      )
+    end
+
     def create_name_pattern_entries(account:, name:, amount:, day:)
       [ 0, 1, 2 ].each do |months_ago|
         transaction = Transaction.create!(

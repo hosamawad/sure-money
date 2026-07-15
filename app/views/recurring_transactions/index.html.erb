@@ -146,7 +146,8 @@
                   </td>
                 <% end %>
                 <td class="py-3 px-2 text-sm text-secondary">
-                  <%= t("recurring_transactions.day_of_month", day: recurring_transaction.expected_day_of_month) %>
+                  <div><%= t("recurring_transactions.day_of_month", day: recurring_transaction.expected_day_of_month) %></div>
+                  <div class="text-xs text-subdued"><%= t("recurring_transactions.frequency.#{recurring_transaction.frequency}") %></div>
                 </td>
                 <td class="py-3 px-2 text-sm text-secondary">
                   <%= l(recurring_transaction.next_expected_date, format: :short) %>
