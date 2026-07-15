@@ -9,9 +9,9 @@
 # makes refreshed numbers redeliver.
 class Insight::Deliverer
   # Insight types urgent enough to interrupt someone out of the app; the
-  # calmer observational types stay in-feed only. bill_upcoming, price_hike,
-  # and stale_sync join this list when their generators land.
-  DELIVERABLE_TYPES = %w[spending_anomaly cash_flow_warning].freeze
+  # calmer observational types stay in-feed only. stale_sync joins this list
+  # when its generator lands.
+  DELIVERABLE_TYPES = %w[spending_anomaly cash_flow_warning bill_upcoming price_hike].freeze
 
   # Insight priorities → ntfy priority header values (https://docs.ntfy.sh/publish/#message-priority).
   NTFY_PRIORITIES = { "high" => "high", "medium" => "default", "low" => "low" }.freeze

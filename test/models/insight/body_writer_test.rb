@@ -61,7 +61,9 @@ class Insight::BodyWriterTest < ActiveSupport::TestCase
       "idle_cash" => { account: "Emergency fund", balance: "$28,400.00", idle_days: 60 },
       "budget_at_risk.over" => { categories: "Food & Drink and Travel", count: 2, budget_spent_pct: 84 },
       "budget_at_risk.near" => { categories: "Shopping", count: 1, budget_spent_pct: 72 },
-      "budget_on_track" => { spent: "$2,948.00", budgeted: "$5,200.00", budget_spent_pct: 57 }
+      "budget_on_track" => { spent: "$2,948.00", budgeted: "$5,200.00", budget_spent_pct: 57 },
+      "bill_upcoming" => { name: "Netflix", amount: "$15.49", date: "Jul 17, 2026", days_until: 3 },
+      "price_hike" => { name: "Spotify", old_amount: "$9.99", new_amount: "$11.99", percent: 20 }
     }.freeze
 
     class FakeLlmProvider
