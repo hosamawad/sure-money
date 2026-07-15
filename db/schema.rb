@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_15_063034) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_15_084512) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1598,6 +1598,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_15_063034) do
     t.decimal "expected_amount_min", precision: 19, scale: 4
     t.integer "expected_day_of_month", null: false
     t.uuid "family_id", null: false
+    t.string "frequency", default: "monthly", null: false
     t.date "last_occurrence_date", null: false
     t.boolean "manual", default: false, null: false
     t.uuid "merchant_id"

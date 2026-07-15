@@ -6,70 +6,93 @@ class RecurringTransaction
       @family = family
     end
 
+    # How far back the candidate query reaches. 13 months is the smallest
+    # window that can hold two occurrences of an annual charge.
+    LOOKBACK_MONTHS = 13
+
+    # Inter-charge interval bands (in days) used to classify a group's cadence
+    # from the median of its sorted occurrence gaps.
+    WEEKLY_INTERVAL_RANGE = 6..8
+    QUARTERLY_INTERVAL_RANGE = 85..97
+    ANNUAL_INTERVAL_RANGE = 350..380
+
+    # A pattern is only created/refreshed when its last occurrence is recent
+    # enough that the Cleaner wouldn't immediately retire it (roughly one
+    # cycle + slack per cadence; monthly keeps its historical 45 days).
+    RECENCY_WINDOWS = {
+      "weekly" => 21.days,
+      "monthly" => 45.days,
+      "quarterly" => 120.days,
+      "annually" => 395.days
+    }.freeze
+
     # Identify and create/update recurring transactions for the family
     def identify_recurring_patterns
-      three_months_ago = 3.months.ago.to_date
+      lookback_start = LOOKBACK_MONTHS.months.ago.to_date
+      monthly_window_start = 3.months.ago.to_date
 
       # Skip transfer-kind transactions: they're one half of a Transfer pair, so grouping them
       # under their single account would produce incoherent recurring "patterns" that don't
       # represent the underlying account-pair flow. Recurring transfers are tracked on a
       # different shape (RecurringTransaction with destination_account_id). Filtering at the
       # SQL level avoids loading and discarding transfer entries for a busy family.
+      #
+      # The 13-month window can pull a lot of rows for a busy family, so only
+      # the columns the grouping/classification needs are selected (no
+      # entryable loading).
       entries_with_transactions = family.entries
         .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id")
         .where(entryable_type: "Transaction")
-        .where("entries.date >= ?", three_months_ago)
+        .where("entries.date >= ?", lookback_start)
         .where.not("transactions.kind": Transaction::TRANSFER_KINDS)
-        .includes(:entryable)
+        .select("entries.id, entries.date, entries.amount, entries.currency, entries.account_id, entries.name, transactions.merchant_id AS transaction_merchant_id")
         .to_a
 
       # Group by merchant (if present) or name, along with amount (preserve sign) and currency.
       grouped_transactions = entries_with_transactions
-        .select { |entry| entry.entryable.is_a?(Transaction) }
         .group_by do |entry|
-          transaction = entry.entryable
+          merchant_id = entry.read_attribute("transaction_merchant_id")
           # Use merchant_id if present, otherwise use entry name
-          identifier = transaction.merchant_id.present? ? [ :merchant, transaction.merchant_id ] : [ :name, entry.name ]
+          identifier = merchant_id.present? ? [ :merchant, merchant_id ] : [ :name, entry.name ]
           [ identifier, entry.amount.round(2), entry.currency, entry.account_id ]
         end
 
       recurring_patterns = []
 
       grouped_transactions.each do |(identifier, amount, currency, account_id), entries|
-        next if entries.size < 3  # Must have at least 3 occurrences
+        frequency, cadence_entries = classify_cadence(entries, monthly_window_start)
+        next unless frequency
 
-        # Check if the last occurrence was within the last 45 days
-        last_occurrence = entries.max_by(&:date)
-        next if last_occurrence.date < 45.days.ago.to_date
+        # Check if the last occurrence is recent enough for this cadence
+        last_occurrence = cadence_entries.max_by(&:date)
+        next if last_occurrence.date < RECENCY_WINDOWS.fetch(frequency).ago.to_date
 
-        # Check if transactions occur on similar days (within 5 days of each other)
-        days_of_month = entries.map { |e| e.date.day }.sort
+        days_of_month = cadence_entries.map { |e| e.date.day }.sort
+        # Day-of-month is meaningless for weekly cadence; carry the last
+        # occurrence's day to satisfy the NOT NULL column.
+        expected_day = frequency == "weekly" ? last_occurrence.date.day : calculate_expected_day(days_of_month)
 
-        # Calculate if days cluster together (standard deviation check)
-        if days_cluster_together?(days_of_month)
-          expected_day = calculate_expected_day(days_of_month)
+        # Unpack identifier - either [:merchant, id] or [:name, name_string]
+        identifier_type, identifier_value = identifier
 
-          # Unpack identifier - either [:merchant, id] or [:name, name_string]
-          identifier_type, identifier_value = identifier
+        pattern = {
+          amount: amount,
+          currency: currency,
+          account_id: account_id,
+          frequency: frequency,
+          expected_day_of_month: expected_day,
+          last_occurrence_date: last_occurrence.date,
+          occurrence_count: cadence_entries.size,
+          entries: cadence_entries
+        }
 
-          pattern = {
-            amount: amount,
-            currency: currency,
-            account_id: account_id,
-            expected_day_of_month: expected_day,
-            last_occurrence_date: last_occurrence.date,
-            occurrence_count: entries.size,
-            entries: entries
-          }
-
-          if identifier_type == :merchant
-            pattern[:merchant_id] = identifier_value
-          else
-            pattern[:name] = identifier_value
-          end
-
-          recurring_patterns << pattern
+        if identifier_type == :merchant
+          pattern[:merchant_id] = identifier_value
+        else
+          pattern[:name] = identifier_value
         end
+
+        recurring_patterns << pattern
       end
 
       # Create or update RecurringTransaction records. Load existing rows once
@@ -118,9 +141,10 @@ class RecurringTransaction
           end
 
           recurring_transaction.assign_attributes(
+            frequency: pattern[:frequency],
             expected_day_of_month: pattern[:expected_day_of_month],
             last_occurrence_date: pattern[:last_occurrence_date],
-            next_expected_date: calculate_next_expected_date(pattern[:last_occurrence_date], pattern[:expected_day_of_month]),
+            next_expected_date: calculate_next_expected_date(pattern[:last_occurrence_date], pattern[:expected_day_of_month], pattern[:frequency]),
             occurrence_count: pattern[:occurrence_count],
             status: recurring_transaction.new_record? ? "active" : recurring_transaction.status
           )
@@ -141,16 +165,17 @@ class RecurringTransaction
           end
 
           recurring_transaction.update!(
+            frequency: pattern[:frequency],
             expected_day_of_month: pattern[:expected_day_of_month],
             last_occurrence_date: pattern[:last_occurrence_date],
-            next_expected_date: calculate_next_expected_date(pattern[:last_occurrence_date], pattern[:expected_day_of_month]),
+            next_expected_date: calculate_next_expected_date(pattern[:last_occurrence_date], pattern[:expected_day_of_month], pattern[:frequency]),
             occurrence_count: pattern[:occurrence_count]
           )
         end
       end
 
       # Also check for manual recurring transactions that might need variance updates
-      update_manual_recurring_transactions(three_months_ago)
+      update_manual_recurring_transactions(monthly_window_start)
 
       recurring_patterns.size
     end
@@ -163,8 +188,12 @@ class RecurringTransaction
     # the helper performs. Issue #1590 tracks the proper Cleaner-aware
     # matching for recurring transfers.
     def update_manual_recurring_transactions(_since_date)
+      # Scoped to monthly rows: the variance refresh matches occurrences by
+      # day-of-month (±2) and advances next_expected_date with monthly math,
+      # neither of which holds for other cadences. All manual creation paths
+      # produce monthly rows today.
       manual_recurring_transactions = family.recurring_transactions
-        .where(manual: true, status: "active", destination_account_id: nil)
+        .where(manual: true, status: "active", destination_account_id: nil, frequency: "monthly")
         .includes(:account)
         .to_a
 
@@ -256,6 +285,45 @@ class RecurringTransaction
         end
       end
 
+      # Classify a candidate group's cadence from the gaps between its sorted
+      # occurrence dates. Returns [frequency, entries_considered] or nil.
+      #
+      # Order matters: weekly/quarterly are interval-shaped and checked first
+      # (a quarterly charge also clusters on day-of-month, so the monthly
+      # check would swallow it). Annual is the only cadence where two
+      # occurrences suffice — a 13-month window physically can't hold three —
+      # and exact-amount matching is already guaranteed by the grouping key.
+      # Monthly runs last and keeps the original detection untouched:
+      # 3-month window, >= 3 occurrences, day-of-month clustering.
+      def classify_cadence(entries, monthly_window_start)
+        dates = entries.map(&:date).sort
+        intervals = dates.each_cons(2).map { |earlier, later| (later - earlier).to_i }
+
+        if dates.size == 2 && ANNUAL_INTERVAL_RANGE.cover?(intervals.first)
+          return [ "annually", entries ]
+        end
+
+        if dates.size >= 3
+          median = median_interval(intervals)
+          return [ "weekly", entries ] if WEEKLY_INTERVAL_RANGE.cover?(median)
+          return [ "quarterly", entries ] if QUARTERLY_INTERVAL_RANGE.cover?(median)
+        end
+
+        monthly_entries = entries.select { |entry| entry.date >= monthly_window_start }
+        return nil if monthly_entries.size < 3
+
+        days_of_month = monthly_entries.map { |entry| entry.date.day }.sort
+        return nil unless days_cluster_together?(days_of_month)
+
+        [ "monthly", monthly_entries ]
+      end
+
+      def median_interval(intervals)
+        sorted = intervals.sort
+        mid = sorted.size / 2
+        sorted.size.odd? ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2.0
+      end
+
       # Check if days cluster together (within ~5 days variance)
       # Uses circular distance to handle month-boundary wrapping (e.g., 28, 29, 30, 31, 1, 2)
       def days_cluster_together?(days)
@@ -327,16 +395,25 @@ class RecurringTransaction
         original_day
       end
 
-      # Calculate next expected date
-      def calculate_next_expected_date(last_date, expected_day)
-        next_month = last_date.next_month
-
-        begin
-          Date.new(next_month.year, next_month.month, expected_day)
-        rescue ArgumentError
-          # If day doesn't exist in month, use last day of month
-          next_month.end_of_month
+      # Calculate next expected date, one cycle of the given frequency ahead
+      def calculate_next_expected_date(last_date, expected_day, frequency = "monthly")
+        case frequency
+        when "weekly"
+          last_date + 7.days
+        when "quarterly"
+          date_on_day(last_date >> 3, expected_day)
+        when "annually"
+          date_on_day(last_date >> 12, expected_day)
+        else
+          date_on_day(last_date >> 1, expected_day)
         end
+      end
+
+      def date_on_day(month_date, expected_day)
+        Date.new(month_date.year, month_date.month, expected_day)
+      rescue ArgumentError
+        # If day doesn't exist in month, use last day of month
+        month_date.end_of_month
       end
   end
 end
