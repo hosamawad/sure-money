@@ -1,6 +1,13 @@
 <%= content_for :page_title, t("recurring_transactions.title") %>
 <%= content_for :page_actions do %>
   <% unless @family.recurring_transactions_disabled? %>
+    <%= render DS::Link.new(
+      text: t("recurring_transactions.calendar_link"),
+      icon: "calendar",
+      variant: "outline",
+      href: calendar_recurring_transactions_path
+    ) %>
+
     <%= render DS::Menu.new do |menu| %>
       <% menu.with_item(
           variant: "button",
