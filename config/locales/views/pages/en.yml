@@ -86,6 +86,10 @@ en:
         empty_title: "No budget yet"
         empty_description: "Set a monthly budget to see how much you have left to spend."
         setup_budget: "Set up a budget"
+      upcoming_bills:
+        title: "Upcoming bills"
+        header: "Next 30 days"
+        view_all: "View all"
       cashflow_sankey:
         title: "Cashflow"
         zoom_out: "Back to full cashflow"

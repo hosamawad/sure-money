@@ -1,12 +1,25 @@
 class RecurringTransactionsController < ApplicationController
-  layout "settings"
+  STATUS_TABS = %w[active inactive].freeze
 
   def index
-    @recurring_transactions = Current.family.recurring_transactions
-                                    .accessible_by(Current.user)
-                                    .includes(:merchant)
-                                    .order(status: :asc, next_expected_date: :asc)
     @family = Current.family
+
+    base = @family.recurring_transactions
+                  .accessible_by(Current.user)
+                  .includes(:merchant, :account, :destination_account)
+
+    @active_recurring_transactions = base.active.order(next_expected_date: :asc).to_a
+    @inactive_recurring_transactions = base.inactive.order(next_expected_date: :desc).to_a
+    @status_tab = STATUS_TABS.include?(params[:status]) ? params[:status] : "active"
+
+    cost_series = @family.recurring_transactions
+                         .accessible_by(Current.user)
+                         .active
+                         .with_family_currency(@family)
+    @total_monthly_cost = RecurringTransaction.total_monthly_cost(cost_series)
+    @total_annualized_cost = RecurringTransaction.total_annualized_cost(cost_series)
+
+    @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.recurring_transactions"), nil ] ]
   end
 
   def show

@@ -13,6 +13,7 @@ class PagesController < ApplicationController
     # masonry can't backfill (dense placement needs a later card short enough
     # to fit beside it, and none is). Users who pair it manually can go half.
     "insights_feed"      => { col_span: "full",   grow: false, min_height: 0, width_toggle: true },
+    "upcoming_bills"     => { col_span: "full",   grow: false, min_height: 0, width_toggle: true },
     "left_to_spend"      => { col_span: "single", grow: false, min_height: 0 },
     "cashflow_sankey"    => { col_span: "full",   grow: false, min_height: 384, width_toggle: true },
     "outflows_donut"     => { col_span: "single", grow: false, min_height: 0 },
@@ -49,6 +50,7 @@ class PagesController < ApplicationController
     @outflows_data = build_outflows_donut_data(net_totals)
     @feed_insights = Current.family.insights.visible.ordered.limit(3)
     @current_budget = Budget.find_or_bootstrap(Current.family, start_date: Date.current, user: Current.user)
+    @upcoming_recurring_transactions = upcoming_recurring_transactions
 
     @dashboard_sections = build_dashboard_sections
 
@@ -119,6 +121,15 @@ class PagesController < ApplicationController
           layout: section_layout("insights_feed"),
           locals: { insights: @feed_insights },
           visible: @feed_insights.any?,
+          collapsible: true
+        },
+        {
+          key: "upcoming_bills",
+          title: "pages.dashboard.upcoming_bills.title",
+          partial: "pages/dashboard/upcoming_bills",
+          layout: section_layout("upcoming_bills"),
+          locals: { recurring_transactions: @upcoming_recurring_transactions },
+          visible: @upcoming_recurring_transactions.any?,
           collapsible: true
         },
         {
@@ -216,6 +227,19 @@ class PagesController < ApplicationController
       end
 
       base.merge(col_span: col_span, height_preset: preset, height_px: DASHBOARD_HEIGHT_PRESETS.fetch(preset))
+    end
+
+    # Next upcoming recurring charges for the dashboard strip. Capped at 8 so
+    # the per-row price-hike checks (1 query each) only run for visible cards.
+    def upcoming_recurring_transactions
+      return RecurringTransaction.none if Current.family.recurring_transactions_disabled?
+
+      Current.family.recurring_transactions
+        .accessible_by(Current.user)
+        .expected_soon
+        .includes(:merchant, :account)
+        .order(next_expected_date: :asc)
+        .limit(8)
     end
 
     def github_provider

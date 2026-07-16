@@ -1,0 +1,15 @@
+<%# locals: (recurring_transaction:, size: "lg") %>
+
+<% image_size_classes = { "sm" => "w-6 h-6", "md" => "w-8 h-8", "lg" => "w-9 h-9" }.fetch(size, "w-9 h-9") %>
+<% if recurring_transaction.merchant&.logo_url.present? %>
+  <%= image_tag Setting.transform_brand_fetch_url(recurring_transaction.merchant.logo_url),
+      class: "#{image_size_classes} rounded-full shrink-0",
+      loading: "lazy" %>
+<% else %>
+  <%= render DS::FilledIcon.new(
+    variant: :text,
+    text: recurring_transaction.merchant.present? ? recurring_transaction.merchant.name : recurring_transaction.name,
+    size: size,
+    rounded: true
+  ) %>
+<% end %>
