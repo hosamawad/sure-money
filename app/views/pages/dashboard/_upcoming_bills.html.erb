@@ -1,0 +1,58 @@
+<%# locals: (recurring_transactions:, **args) %>
+
+<%# Mirrors the insights-feed shell: inset well with an uppercase mini-header
+    and a view-all link, cards inside. The card row scrolls horizontally so
+    the full-width strip stays one line tall at any viewport. %>
+<div id="upcoming-bills" class="px-4 -mt-2">
+  <div class="bg-container-inset rounded-xl p-1 space-y-1">
+    <div class="px-4 py-2 flex items-center justify-between uppercase text-xs font-medium text-secondary">
+      <p><%= t("pages.dashboard.upcoming_bills.header") %><span class="text-subdued mx-1">&middot;</span><%= recurring_transactions.size %></p>
+
+      <%= render DS::Link.new(
+        text: t("pages.dashboard.upcoming_bills.view_all"),
+        href: recurring_transactions_path,
+        variant: "ghost",
+        size: "sm",
+        class: "normal-case"
+      ) %>
+    </div>
+
+    <div class="overflow-x-auto pb-1">
+      <div class="flex gap-1.5 min-w-max">
+        <% recurring_transactions.each do |recurring_transaction| %>
+          <% display_name = recurring_transaction.merchant.present? ? recurring_transaction.merchant.name : recurring_transaction.name %>
+          <%= link_to recurring_transactions_path, class: "block w-44 shrink-0 bg-container shadow-border-xs rounded-lg p-3 space-y-2 group" do %>
+            <div class="flex items-center justify-between gap-2">
+              <%= render "recurring_transactions/logo", recurring_transaction: recurring_transaction, size: "md" %>
+
+              <% if recurring_transaction.price_increased? %>
+                <%= render DS::Pill.new(
+                  label: t("recurring_transactions.badges.price_increase", percent: recurring_price_increase_percent_label(recurring_transaction)),
+                  tone: :warning,
+                  marker: false,
+                  size: :sm,
+                  icon: "trending-up",
+                  title: t("recurring_transactions.badges.price_increase_title", percent: recurring_price_increase_percent_label(recurring_transaction))
+                ) %>
+              <% end %>
+            </div>
+
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-primary truncate group-hover:underline"><%= display_name %></p>
+              <p class="text-sm font-medium privacy-sensitive <%= !recurring_transaction.transfer? && recurring_transaction.amount.negative? ? "text-success" : "text-primary" %>">
+                <% if recurring_transaction.transfer? %>
+                  <%= format_money(recurring_display_amount_money(recurring_transaction).abs) %>
+                <% else %>
+                  <%= format_money(-recurring_display_amount_money(recurring_transaction)) %>
+                <% end %>
+              </p>
+              <p class="text-xs text-secondary truncate">
+                <%= recurring_next_charge_label(recurring_transaction) %><span class="text-subdued mx-1">&middot;</span><%= l(recurring_transaction.next_expected_date, format: :short) %>
+              </p>
+            </div>
+          <% end %>
+        <% end %>
+      </div>
+    </div>
+  </div>
+</div>

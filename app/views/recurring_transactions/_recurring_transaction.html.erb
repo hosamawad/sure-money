@@ -1,0 +1,82 @@
+<%# locals: (recurring_transaction:) %>
+
+<% display_name = recurring_transaction.merchant.present? ? recurring_transaction.merchant.name : recurring_transaction.name %>
+<% price_hiked = recurring_transaction.active? && recurring_transaction.price_increased? %>
+<% frequency_label = t("recurring_transactions.frequency.#{recurring_transaction.frequency}") %>
+
+<div class="flex lg:grid lg:grid-cols-12 items-center gap-3 lg:gap-4 p-3 lg:px-4 border-b border-tertiary last:border-0 <%= "opacity-60" unless recurring_transaction.active? %>">
+  <div class="flex items-center gap-3 min-w-0 grow lg:grow-0 lg:col-span-5">
+    <%= render "recurring_transactions/logo", recurring_transaction: recurring_transaction, size: "lg" %>
+
+    <div class="min-w-0">
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="text-sm font-medium text-primary truncate"><%= display_name %></span>
+
+        <% if recurring_transaction.manual? %>
+          <%= render DS::Pill.new(
+            label: t("recurring_transactions.badges.manual"),
+            tone: :info,
+            marker: false,
+            size: :sm
+          ) %>
+        <% end %>
+
+        <% if price_hiked %>
+          <%= render DS::Pill.new(
+            label: t("recurring_transactions.badges.price_increase", percent: recurring_price_increase_percent_label(recurring_transaction)),
+            tone: :warning,
+            marker: false,
+            size: :sm,
+            icon: "trending-up",
+            title: t("recurring_transactions.badges.price_increase_title", percent: recurring_price_increase_percent_label(recurring_transaction))
+          ) %>
+        <% end %>
+      </div>
+
+      <p class="text-xs text-secondary lg:hidden truncate">
+        <%= frequency_label %><span class="text-subdued mx-1">&middot;</span><%= recurring_next_charge_label(recurring_transaction) %>
+      </p>
+    </div>
+  </div>
+
+  <div class="hidden lg:block lg:col-span-2 text-sm text-secondary">
+    <%= frequency_label %>
+  </div>
+
+  <div class="hidden lg:block lg:col-span-2 text-sm">
+    <p class="text-primary"><%= recurring_next_charge_label(recurring_transaction) %></p>
+    <p class="text-xs text-secondary"><%= l(recurring_transaction.next_expected_date, format: :short) %></p>
+  </div>
+
+  <div class="lg:col-span-2 text-right shrink-0">
+    <% if recurring_transaction.transfer? %>
+      <p class="text-sm font-medium privacy-sensitive text-secondary"><%= format_money(recurring_transaction.monthly_estimated_cost.abs) %></p>
+    <% else %>
+      <p class="text-sm font-medium privacy-sensitive <%= recurring_transaction.amount.negative? ? "text-success" : "text-primary" %>">
+        <%= format_money(-recurring_transaction.monthly_estimated_cost) %>
+      </p>
+    <% end %>
+    <% unless recurring_transaction.monthly? %>
+      <p class="text-xs text-secondary privacy-sensitive">
+        <%= t("recurring_transactions.per_charge", amount: format_money(recurring_display_amount_money(recurring_transaction).abs), frequency: frequency_label) %>
+      </p>
+    <% end %>
+  </div>
+
+  <div class="lg:col-span-1 flex items-center justify-end gap-2 shrink-0">
+    <%= link_to toggle_status_recurring_transaction_path(recurring_transaction),
+        data: { turbo_method: :post },
+        title: recurring_transaction.active? ? t("recurring_transactions.actions.deactivate") : t("recurring_transactions.actions.activate"),
+        aria: { label: recurring_transaction.active? ? t("recurring_transactions.actions.deactivate") : t("recurring_transactions.actions.activate") },
+        class: "text-secondary hover:text-primary" do %>
+      <%= icon recurring_transaction.active? ? "pause" : "play", size: "sm" %>
+    <% end %>
+    <%= link_to recurring_transaction_path(recurring_transaction),
+        data: { turbo_method: :delete, turbo_confirm: t("recurring_transactions.confirm_delete") },
+        title: t("recurring_transactions.actions.delete"),
+        aria: { label: t("recurring_transactions.actions.delete") },
+        class: "text-secondary hover:text-destructive" do %>
+      <%= icon "trash-2", size: "sm" %>
+    <% end %>
+  </div>
+</div>

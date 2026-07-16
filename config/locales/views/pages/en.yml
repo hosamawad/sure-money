@@ -76,6 +76,10 @@ en:
           liability: "Liabilities"
       insights_feed:
         title: "Insights"
+      upcoming_bills:
+        title: "Upcoming bills"
+        header: "Next 30 days"
+        view_all: "View all"
       cashflow_sankey:
         title: "Cashflow"
         zoom_out: "Back to full cashflow"

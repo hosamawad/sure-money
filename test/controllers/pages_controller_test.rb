@@ -76,6 +76,33 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  test "dashboard shows upcoming bills section when family has upcoming recurring transactions" do
+    get root_path
+
+    assert_response :ok
+    assert_select "[data-section-key='upcoming_bills']", count: 1
+    assert_select "#upcoming-bills", count: 1
+    assert_match "Netflix", response.body
+  end
+
+  test "dashboard hides upcoming bills section without active recurring transactions" do
+    @family.recurring_transactions.update_all(status: "inactive")
+
+    get root_path
+
+    assert_response :ok
+    assert_select "[data-section-key='upcoming_bills']", count: 0
+  end
+
+  test "dashboard hides upcoming bills section when recurring transactions are disabled" do
+    @family.update!(recurring_transactions_disabled: true)
+
+    get root_path
+
+    assert_response :ok
+    assert_select "[data-section-key='upcoming_bills']", count: 0
+  end
+
   test "intro page requires guest role" do
     get intro_path
 

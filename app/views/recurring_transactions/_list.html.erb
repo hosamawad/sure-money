@@ -1,0 +1,19 @@
+<%# locals: (recurring_transactions:, status:) %>
+
+<% if recurring_transactions.empty? %>
+  <div class="bg-container rounded-xl shadow-border-xs p-8 text-center">
+    <p class="text-sm text-secondary"><%= t("recurring_transactions.empty_status.#{status}") %></p>
+  </div>
+<% else %>
+  <div class="bg-container rounded-xl shadow-border-xs">
+    <div class="hidden lg:grid lg:grid-cols-12 gap-4 px-4 py-2.5 text-xs uppercase font-medium text-secondary border-b border-tertiary">
+      <p class="col-span-5"><%= t("recurring_transactions.columns.name") %></p>
+      <p class="col-span-2"><%= t("recurring_transactions.columns.frequency") %></p>
+      <p class="col-span-2"><%= t("recurring_transactions.columns.next_charge") %></p>
+      <p class="col-span-2 text-right"><%= t("recurring_transactions.columns.monthly_cost") %></p>
+      <p class="col-span-1 text-right"><%= t("recurring_transactions.columns.actions") %></p>
+    </div>
+
+    <%= render partial: "recurring_transactions/recurring_transaction", collection: recurring_transactions %>
+  </div>
+<% end %>

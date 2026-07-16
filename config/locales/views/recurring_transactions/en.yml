@@ -2,6 +2,7 @@
 en:
   recurring_transactions:
     title: Recurring Transactions
+    subtitle: Track your subscriptions and recurring bills in one place
     upcoming: Upcoming Recurring Transactions
     projected: Projected
     recurring: Recurring
@@ -37,6 +38,32 @@ en:
     empty:
       title: No recurring transactions found
       description: Click "Identify Patterns" to automatically detect recurring transactions from your transaction history.
+    stats:
+      monthly_total: Monthly total
+      annual_total: Yearly total
+    tabs:
+      active: Active (%{count})
+      inactive: Inactive (%{count})
+    columns:
+      name: Name
+      frequency: Frequency
+      next_charge: Next charge
+      monthly_cost: Monthly cost
+      actions: Actions
+    next_charge:
+      today: Today
+      in_days:
+        one: In %{count} day
+        other: In %{count} days
+    per_charge: "%{amount} · %{frequency}"
+    empty_status:
+      active: No active recurring transactions
+      inactive: No inactive recurring transactions
+    actions:
+      deactivate: Mark as inactive
+      activate: Mark as active
+      delete: Delete
+      settings: Recurring transaction settings
     table:
       merchant: Name
       amount: Amount
@@ -50,6 +77,8 @@ en:
       inactive: Inactive
     badges:
       manual: Manual
+      price_increase: "+%{percent}%"
+      price_increase_title: Latest charge was %{percent}% higher than the previous one
     frequency:
       weekly: Weekly
       monthly: Monthly
