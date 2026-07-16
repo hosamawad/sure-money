@@ -31,6 +31,7 @@ en:
       budget_on_track: Budget
       bill_upcoming: Upcoming bills
       price_hike: Price changes
+      stale_sync: Connection
     meta:
       next_n_days:
         one: Next day
@@ -58,6 +59,7 @@ en:
       savings_rate_change: View that month's transactions
       idle_cash: Go to account
       budget: View budget
+      stale_sync: Review connections
     titles:
       spending_anomaly:
         above: "%{category} spending is trending up"
@@ -80,6 +82,9 @@ en:
         one: "%{name} charges %{amount} tomorrow"
         other: "%{name} charges %{amount} in %{count} days"
       price_hike: "%{name} price increased %{percent}%"
+      stale_sync:
+        one: "%{name} hasn't synced in %{count} day"
+        other: "%{name} hasn't synced in %{count} days"
     templates:
       spending_anomaly:
         above: You're on pace to spend %{projected_spend} on %{category} this month, about %{deviation_pct}% more than your recent monthly average of %{baseline_spend}.
@@ -100,3 +105,4 @@ en:
       budget_on_track: You've spent %{spent} of your %{budgeted} budget (%{budget_spent_pct}%) and everything is within its limit.
       bill_upcoming: "%{name} (%{amount}) is expected to charge on %{date}."
       price_hike: "%{name} increased from %{old_amount} to %{new_amount}, a %{percent}% jump."
+      stale_sync: "%{name} hasn't completed a successful sync since %{last_synced_on}, so its balances and transactions may be out of date. Check the connection in your provider settings."

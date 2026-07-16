@@ -7,7 +7,8 @@ module InsightsHelper
     "savings_rate_change" => "piggy-bank",
     "idle_cash" => "wallet",
     "budget_at_risk" => "alert-triangle",
-    "budget_on_track" => "circle-check"
+    "budget_on_track" => "circle-check",
+    "stale_sync" => "refresh-cw"
   }.freeze
 
   def insight_icon_key(insight)
@@ -80,6 +81,8 @@ module InsightsHelper
     when "budget_at_risk", "budget_on_track"
       return nil unless insight.period_start
       { text: t("insights.actions.budget"), href: budget_path(Budget.date_to_param(insight.period_start)) }
+    when "stale_sync"
+      { text: t("insights.actions.stale_sync"), href: settings_providers_path }
     end
   end
 
@@ -121,7 +124,7 @@ module InsightsHelper
       metadata["direction"] == "below" ? :positive : :warning
     when "cash_flow_warning"
       metadata["negative"] ? :negative : :warning
-    when "budget_at_risk"
+    when "budget_at_risk", "stale_sync"
       :warning
     else
       :neutral

@@ -20,6 +20,7 @@ class Insight < ApplicationRecord
     budget_on_track
     bill_upcoming
     price_hike
+    stale_sync
   ].freeze
 
   enum :status, { active: "active", read: "read", dismissed: "dismissed", expired: "expired" }

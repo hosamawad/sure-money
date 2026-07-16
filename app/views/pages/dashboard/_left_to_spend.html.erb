@@ -1,0 +1,45 @@
+<%# locals: (budget:, **args) %>
+
+<div class="px-4 pb-2">
+  <% if budget&.initialized? %>
+    <% percent_spent = budget.percent_of_budget_spent %>
+    <% bar_color = percent_spent >= 100 ? "bg-destructive" : (percent_spent >= 90 ? "bg-warning" : "bg-inverse") %>
+    <% days_left = [ (budget.end_date - Date.current).to_i, 0 ].max %>
+
+    <p class="text-4xl md:text-5xl font-medium tracking-tight privacy-sensitive <%= budget.available_to_spend.negative? ? "text-destructive" : "text-primary" %>">
+      <%= budget.available_to_spend_money.format %>
+    </p>
+    <p class="mt-1 text-sm text-secondary"><%= t(".subtitle") %></p>
+
+    <div class="relative h-1.5 mt-4 rounded-2xl bg-surface-inset">
+      <div class="absolute inset-y-0 left-0 rounded-2xl <%= bar_color %>" style="width: <%= percent_spent.clamp(0, 100) %>%;"></div>
+    </div>
+
+    <div class="flex items-center justify-between gap-2 mt-2 text-sm">
+      <span class="text-secondary"><%= t(".days_left", count: days_left) %></span>
+
+      <%= render DS::Link.new(
+        text: t(".view_budget"),
+        href: budget_path(budget),
+        variant: "ghost",
+        size: "sm"
+      ) %>
+    </div>
+  <% else %>
+    <div class="flex flex-col items-center text-center py-6">
+      <div class="w-9 h-9 mb-3 rounded-full bg-surface-inset flex items-center justify-center text-secondary">
+        <%= icon("piggy-bank", size: "sm", color: "current") %>
+      </div>
+
+      <p class="text-sm font-medium text-primary"><%= t(".empty_title") %></p>
+      <p class="mt-1 mb-4 text-sm text-secondary"><%= t(".empty_description") %></p>
+
+      <%= render DS::Link.new(
+        text: t(".setup_budget"),
+        href: budget ? budget_path(budget) : budgets_path,
+        variant: "outline",
+        size: "sm"
+      ) %>
+    </div>
+  <% end %>
+</div>

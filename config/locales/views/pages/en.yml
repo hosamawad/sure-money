@@ -76,6 +76,16 @@ en:
           liability: "Liabilities"
       insights_feed:
         title: "Insights"
+      left_to_spend:
+        title: "Left to Spend"
+        subtitle: "left to spend this month"
+        days_left:
+          one: "%{count} day left"
+          other: "%{count} days left"
+        view_budget: "View budget"
+        empty_title: "No budget yet"
+        empty_description: "Set a monthly budget to see how much you have left to spend."
+        setup_budget: "Set up a budget"
       cashflow_sankey:
         title: "Cashflow"
         zoom_out: "Back to full cashflow"

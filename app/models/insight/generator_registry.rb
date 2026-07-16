@@ -14,6 +14,7 @@ class Insight::GeneratorRegistry
     Insight::Generators::BudgetInsightGenerator,
     Insight::Generators::BillUpcomingGenerator,
     Insight::Generators::PriceHikeGenerator
+    Insight::Generators::StaleSyncGenerator
   ].freeze
 
   Result = Data.define(:insights, :succeeded_types)
