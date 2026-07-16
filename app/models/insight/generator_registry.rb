@@ -13,7 +13,7 @@ class Insight::GeneratorRegistry
     Insight::Generators::IdleCashGenerator,
     Insight::Generators::BudgetInsightGenerator,
     Insight::Generators::BillUpcomingGenerator,
-    Insight::Generators::PriceHikeGenerator
+    Insight::Generators::PriceHikeGenerator,
     Insight::Generators::StaleSyncGenerator
   ].freeze
 
