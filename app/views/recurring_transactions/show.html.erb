@@ -61,5 +61,10 @@
         <%= render "recurring_transactions/amount_sparkline", history: @amount_history %>
       </div>
     <% end %>
+    <% dialog.with_section(title: t(".cancel_subscription"), open: true) do %>
+      <div class="px-3 py-2">
+        <%= render "recurring_transactions/cancel_subscription", recurring_transaction: @recurring_transaction, display_name: display_name %>
+      </div>
+    <% end %>
   <% end %>
 <% end %>

@@ -346,7 +346,30 @@ class RecurringTransaction < ApplicationRecord
 
   # Mark as active
   def mark_active!
-    update!(status: "active")
+    update!(status: "active", cancellation_requested_at: nil)
+  end
+
+  # Cancellation Playbooks (F-206): a user's declared intent to cancel this
+  # subscription. Reuses the existing active/inactive status (no separate
+  # "cancelling" state) plus a timestamp so the detail view can show a
+  # "verifying no further charges" state distinct from an ordinary manual
+  # deactivation. A new matching occurrence (record_occurrence!) clears the
+  # timestamp -- it means a charge came in after all, so cancellation didn't
+  # take effect (or hasn't yet).
+  def mark_as_cancelled!
+    update!(status: "inactive", cancellation_requested_at: Time.current)
+  end
+
+  def cancellation_requested?
+    cancellation_requested_at.present?
+  end
+
+  # Best-effort merchant cancellation guide, looked up by merchant name (or
+  # the row's free-text name when there's no linked Merchant). Returns nil
+  # when no playbook is registered for this merchant -- callers should show
+  # a graceful fallback in that case.
+  def cancellation_playbook
+    CancellationPlaybook.for(merchant&.name || name)
   end
 
   # Update based on a new transaction occurrence
@@ -361,6 +384,7 @@ class RecurringTransaction < ApplicationRecord
 
     self.occurrence_count += 1
     self.status = "active"
+    self.cancellation_requested_at = nil
     save!
   end
 

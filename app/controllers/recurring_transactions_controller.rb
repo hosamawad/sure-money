@@ -98,6 +98,21 @@ class RecurringTransactionsController < ApplicationController
     end
   end
 
+  # Cancellation Playbooks (F-206): user has followed the cancellation guide
+  # (or intends to) -- record intent and mark the row inactive so the detail
+  # view can show a "verifying no further charges" state.
+  def mark_as_cancelled
+    @recurring_transaction = Current.family.recurring_transactions.accessible_by(Current.user).find(params[:id])
+    @recurring_transaction.mark_as_cancelled!
+
+    respond_to do |format|
+      format.html do
+        flash[:notice] = t("recurring_transactions.marked_as_cancelled")
+        redirect_to recurring_transaction_path(@recurring_transaction)
+      end
+    end
+  end
+
   def destroy
     @recurring_transaction = Current.family.recurring_transactions.accessible_by(Current.user).find(params[:id])
     @recurring_transaction.destroy!

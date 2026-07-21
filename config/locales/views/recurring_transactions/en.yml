@@ -28,6 +28,7 @@ en:
     cleaned_up: Cleaned up %{count} stale recurring transactions
     marked_inactive: Recurring transaction marked as inactive
     marked_active: Recurring transaction marked as active
+    marked_as_cancelled: "We'll watch for further charges from this merchant"
     deleted: Recurring transaction deleted
     confirm_delete: Are you sure you want to delete this recurring transaction?
     marked_as_recurring: Transaction marked as recurring
@@ -108,6 +109,16 @@ en:
       sparkline_description:
         one: Amount history of the last %{count} charge
         other: Amount history of the last %{count} charges
+      cancel_subscription: Cancel this subscription
+    cancel_subscription:
+      open_cancel_page: Open cancellation page
+      call_label: "Call %{phone}"
+      no_playbook: "We don't have a saved cancellation guide for %{merchant} yet."
+      search_label: "Search \"%{merchant} cancel subscription\""
+      mark_as_cancelled: Mark as cancelled
+      confirm_mark_as_cancelled: Have you completed the cancellation steps with the merchant?
+      verifying_since: "Verifying no further charges since %{date}"
+      verifying_description: A new matching charge will automatically clear this and mark the subscription active again.
     transfer_marked_as_recurring: Transfer marked as recurring
     transfer_already_exists: A recurring transfer already exists for this account pair
     transfer_creation_failed: Failed to create recurring transfer. Please check the transfer details and try again.

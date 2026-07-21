@@ -1,0 +1,53 @@
+<%# locals: (recurring_transaction:, display_name:) %>
+
+<% playbook = recurring_transaction.cancellation_playbook %>
+
+<% if recurring_transaction.cancellation_requested? %>
+  <div class="flex items-start gap-2 rounded-lg bg-container-inset p-3">
+    <%= icon "clock", size: "sm", class: "mt-0.5" %>
+    <div>
+      <p class="text-sm text-primary"><%= t(".verifying_since", date: l(recurring_transaction.cancellation_requested_at.to_date, format: :long)) %></p>
+      <p class="text-xs text-secondary mt-1"><%= t(".verifying_description") %></p>
+    </div>
+  </div>
+<% else %>
+  <% if playbook %>
+    <div class="space-y-3">
+      <% if playbook.notes.present? %>
+        <p class="text-xs text-secondary"><%= playbook.notes %></p>
+      <% end %>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <% if playbook.cancel_url.present? %>
+          <%= render DS::Link.new(text: t(".open_cancel_page"), href: playbook.cancel_url, target: "_blank", icon: "external-link", icon_position: :right, variant: :primary, size: :sm) %>
+        <% end %>
+
+        <% if playbook.phone.present? %>
+          <%= render DS::Link.new(text: t(".call_label", phone: playbook.phone), href: "tel:#{playbook.phone}", icon: "phone", variant: :outline, size: :sm) %>
+        <% end %>
+      </div>
+
+      <% if playbook.steps.present? %>
+        <ol class="list-decimal list-inside space-y-1 text-sm text-secondary">
+          <% playbook.steps.each do |step| %>
+            <li><%= step %></li>
+          <% end %>
+        </ol>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="rounded-lg bg-container-inset p-3">
+      <p class="text-sm text-secondary"><%= t(".no_playbook", merchant: display_name) %></p>
+      <%= render DS::Link.new(text: t(".search_label", merchant: display_name), href: "https://www.google.com/search?q=#{ERB::Util.url_encode("#{display_name} cancel subscription")}", target: "_blank", icon: "search", size: :sm, class: "mt-1") %>
+    </div>
+  <% end %>
+
+  <%= render DS::Button.new(
+    text: t(".mark_as_cancelled"),
+    href: mark_as_cancelled_recurring_transaction_path(recurring_transaction),
+    variant: :outline_destructive,
+    full_width: true,
+    class: "mt-3",
+    confirm: t(".confirm_mark_as_cancelled")
+  ) %>
+<% end %>

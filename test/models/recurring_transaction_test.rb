@@ -1106,4 +1106,81 @@ class RecurringTransactionTest < ActiveSupport::TestCase
       @family.recurring_transactions.create!(base_attrs)
     end
   end
+
+  test "cancellation_playbook looks up by merchant name" do
+    rt = @family.recurring_transactions.create!(
+      account: @account, merchant: @merchant, amount: 15.99, currency: "USD",
+      expected_day_of_month: 5, last_occurrence_date: Date.current,
+      next_expected_date: 1.month.from_now.to_date, status: "active"
+    )
+
+    playbook = rt.cancellation_playbook
+
+    assert_not_nil playbook
+    assert_equal "https://www.netflix.com/cancelplan", playbook.cancel_url
+  end
+
+  test "cancellation_playbook falls back to the row's free-text name when there's no merchant" do
+    rt = @family.recurring_transactions.create!(
+      account: @account, name: "Spotify", amount: 9.99, currency: "USD",
+      expected_day_of_month: 5, last_occurrence_date: Date.current,
+      next_expected_date: 1.month.from_now.to_date, status: "active"
+    )
+
+    assert_not_nil rt.cancellation_playbook
+  end
+
+  test "cancellation_playbook returns nil for an unrecognized merchant" do
+    rt = @family.recurring_transactions.create!(
+      account: @account, name: "Local Corner Store", amount: 9.99, currency: "USD",
+      expected_day_of_month: 5, last_occurrence_date: Date.current,
+      next_expected_date: 1.month.from_now.to_date, status: "active"
+    )
+
+    assert_nil rt.cancellation_playbook
+  end
+
+  test "mark_as_cancelled! sets inactive status and records the request timestamp" do
+    rt = @family.recurring_transactions.create!(
+      account: @account, merchant: @merchant, amount: 15.99, currency: "USD",
+      expected_day_of_month: 5, last_occurrence_date: Date.current,
+      next_expected_date: 1.month.from_now.to_date, status: "active"
+    )
+
+    travel_to Time.current do
+      rt.mark_as_cancelled!
+    end
+
+    assert rt.inactive?
+    assert rt.cancellation_requested?
+    assert_not_nil rt.cancellation_requested_at
+  end
+
+  test "mark_active! clears a pending cancellation request" do
+    rt = @family.recurring_transactions.create!(
+      account: @account, merchant: @merchant, amount: 15.99, currency: "USD",
+      expected_day_of_month: 5, last_occurrence_date: Date.current,
+      next_expected_date: 1.month.from_now.to_date, status: "active"
+    )
+    rt.mark_as_cancelled!
+
+    rt.mark_active!
+
+    assert rt.active?
+    assert_not rt.cancellation_requested?
+  end
+
+  test "record_occurrence! clears a pending cancellation request when a new matching charge lands" do
+    rt = @family.recurring_transactions.create!(
+      account: @account, merchant: @merchant, amount: 15.99, currency: "USD",
+      expected_day_of_month: 5, last_occurrence_date: 1.month.ago.to_date,
+      next_expected_date: Date.current, status: "active", occurrence_count: 1
+    )
+    rt.mark_as_cancelled!
+
+    rt.record_occurrence!(Date.current, 15.99)
+
+    assert rt.active?
+    assert_not rt.cancellation_requested?
+  end
 end

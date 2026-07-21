@@ -61,6 +61,31 @@ class RecurringTransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, @recurring_transaction.merchant.name
   end
 
+  test "show renders the cancellation playbook for a known merchant" do
+    get recurring_transaction_url(@recurring_transaction)
+
+    assert_response :success
+    assert_includes response.body, "https://www.netflix.com/cancelplan"
+  end
+
+  test "show renders a graceful fallback for an unrecognized merchant" do
+    unknown = @family.recurring_transactions.create!(
+      name: "Local Corner Store",
+      amount: 9.99,
+      currency: "USD",
+      expected_day_of_month: 10,
+      last_occurrence_date: 1.month.ago.to_date,
+      next_expected_date: 1.month.from_now.to_date,
+      status: "active",
+      frequency: "monthly"
+    )
+
+    get recurring_transaction_url(unknown)
+
+    assert_response :success
+    assert_includes response.body, "Local Corner Store cancel subscription"
+  end
+
   test "show rejects another family's series" do
     other_family = families(:empty)
     other = other_family.recurring_transactions.create!(
@@ -155,6 +180,35 @@ class RecurringTransactionsControllerTest < ActionDispatch::IntegrationTest
     post toggle_status_recurring_transaction_path(@recurring_transaction)
 
     assert @recurring_transaction.reload.active?
+  end
+
+  test "mark_as_cancelled sets the row inactive and records the request timestamp" do
+    assert_nil @recurring_transaction.cancellation_requested_at
+
+    post mark_as_cancelled_recurring_transaction_path(@recurring_transaction)
+
+    assert_redirected_to recurring_transaction_path(@recurring_transaction)
+    @recurring_transaction.reload
+    assert @recurring_transaction.inactive?
+    assert_not_nil @recurring_transaction.cancellation_requested_at
+  end
+
+  test "mark_as_cancelled rejects another family's series" do
+    other_family = families(:empty)
+    other = other_family.recurring_transactions.create!(
+      name: "Other Family Gym",
+      amount: 45,
+      currency: "USD",
+      expected_day_of_month: 15,
+      last_occurrence_date: 1.month.ago.to_date,
+      next_expected_date: 1.month.from_now.to_date,
+      status: "active",
+      frequency: "monthly"
+    )
+
+    post mark_as_cancelled_recurring_transaction_path(other)
+
+    assert_response :not_found
   end
 
   test "destroy removes the recurring transaction" do

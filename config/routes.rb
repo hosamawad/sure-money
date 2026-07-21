@@ -462,6 +462,7 @@ Rails.application.routes.draw do
 
     member do
       match :toggle_status, via: [ :get, :post ]
+      post :mark_as_cancelled
     end
   end
 
