@@ -454,4 +454,110 @@ class GoalTest < ActiveSupport::TestCase
     # net contributed = 10,000 − 2,000 = 8,000; earmark 1,000 ≤ 8,000 → 1,000.
     assert_equal BigDecimal("1000"), goal.current_balance.to_d
   end
+
+  # --- Monthly pacing: months_remaining / monthly_target_amount / status / catch_up_delta_money ---
+
+  test "months_remaining is nil when target_date is absent" do
+    @goal.target_date = nil
+    assert_nil @goal.months_remaining
+  end
+
+  test "months_remaining converts days to target at day precision" do
+    @goal.target_date = 60.days.from_now.to_date
+    assert_in_delta 2.0, @goal.months_remaining, 0.1
+  end
+
+  test "months_remaining floors at zero for a past target_date" do
+    @goal.target_date = 5.days.ago.to_date
+    assert_equal 0.0, @goal.months_remaining
+  end
+
+  test "monthly_target_amount is nil when target_date is absent" do
+    @goal.target_date = nil
+    assert_nil @goal.monthly_target_amount
+  end
+
+  test "monthly_target_amount divides remaining_amount by months_remaining" do
+    account = Account.create!(family: @family, accountable: Depository.new, name: "Pacing savings", currency: "USD", balance: 2_000)
+    goal = @family.goals.create!(name: "Pacing goal", target_amount: 5_000, target_date: 100.days.from_now.to_date, currency: "USD") do |g|
+      g.goal_accounts.build(account: account)
+    end
+
+    expected = (BigDecimal("3000") / BigDecimal(goal.months_remaining.to_s))
+    assert_in_delta expected.to_f, goal.monthly_target_amount.to_f, 0.05
+  end
+
+  test "monthly_target_amount returns remaining_amount outright when the target date is today/past (guards divide-by-zero)" do
+    account = Account.create!(family: @family, accountable: Depository.new, name: "Today savings", currency: "USD", balance: 1_000)
+    goal = @family.goals.create!(name: "Today goal", target_amount: 5_000, target_date: Date.current, currency: "USD") do |g|
+      g.goal_accounts.build(account: account)
+    end
+
+    assert_equal 0.0, goal.months_remaining
+    assert_equal goal.remaining_amount, goal.monthly_target_amount
+  end
+
+  test "monthly_target_amount is zero once the goal is already met" do
+    account = Account.create!(family: @family, accountable: Depository.new, name: "Met savings", currency: "USD", balance: 1_000)
+    goal = @family.goals.create!(name: "Met goal", target_amount: 1_000, target_date: 30.days.from_now.to_date, currency: "USD") do |g|
+      g.goal_accounts.build(account: account)
+    end
+
+    assert_equal BigDecimal(0), goal.remaining_amount
+    assert_equal BigDecimal(0), goal.monthly_target_amount
+  end
+
+  test "status: on_track when pace meets or exceeds the required monthly pace" do
+    account = Account.create!(family: @family, accountable: Depository.new, name: "On track savings", currency: "USD", balance: 0)
+    goal = @family.goals.create!(name: "On track goal", target_amount: 3_000, target_date: 90.days.from_now.to_date, currency: "USD") do |g|
+      g.goal_accounts.build(account: account)
+    end
+    # Required pace ≈ 3,000 / 3 months = 1,000/mo. Feed 90-day inflow of 3,600
+    # (three 1,200 deposits) so pace = 1,200 ≥ required.
+    create_transaction(account: account, amount: -1_200, date: 80.days.ago.to_date)
+    create_transaction(account: account, amount: -1_200, date: 40.days.ago.to_date)
+    create_transaction(account: account, amount: -1_200, date: 5.days.ago.to_date)
+
+    assert_operator goal.pace.to_d, :>=, goal.monthly_target_amount.to_d
+    assert_equal :on_track, goal.status
+  end
+
+  test "status: behind when pace trails the required monthly pace" do
+    account = Account.create!(family: @family, accountable: Depository.new, name: "Behind savings", currency: "USD", balance: 0)
+    goal = @family.goals.create!(name: "Behind goal", target_amount: 3_000, target_date: 90.days.from_now.to_date, currency: "USD") do |g|
+      g.goal_accounts.build(account: account)
+    end
+    # No contributions at all: pace = 0 < required pace.
+    assert_equal 0, goal.pace.to_d
+    assert_equal :behind, goal.status
+  end
+
+  test "catch_up_delta_money is zero when the goal has no target_date" do
+    @goal.target_date = nil
+    assert @goal.catch_up_delta_money.zero?
+  end
+
+  test "catch_up_delta_money nets required pace against actual pace and open pledges" do
+    account = Account.create!(family: @family, accountable: Depository.new, name: "Catchup savings", currency: "USD", balance: 0)
+    goal = @family.goals.create!(name: "Catchup goal", target_amount: 3_000, target_date: 90.days.from_now.to_date, currency: "USD") do |g|
+      g.goal_accounts.build(account: account)
+    end
+    required = goal.monthly_target_amount.to_d
+    assert_equal 0, goal.pace.to_d
+
+    goal.goal_pledges.create!(account: account, amount: 100, status: "open", expires_at: 1.day.from_now)
+
+    assert_equal (required - 100).round(2), goal.catch_up_delta_money.amount
+  end
+
+  test "catch_up_delta_money floors at zero when pending pledges already cover the gap" do
+    account = Account.create!(family: @family, accountable: Depository.new, name: "Covered savings", currency: "USD", balance: 0)
+    goal = @family.goals.create!(name: "Covered goal", target_amount: 3_000, target_date: 90.days.from_now.to_date, currency: "USD") do |g|
+      g.goal_accounts.build(account: account)
+    end
+    required = goal.monthly_target_amount.to_d
+    goal.goal_pledges.create!(account: account, amount: required + 500, status: "open", expires_at: 1.day.from_now)
+
+    assert goal.catch_up_delta_money.zero?
+  end
 end

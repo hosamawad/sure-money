@@ -37,6 +37,29 @@ class GoalsControllerTest < ActionDispatch::IntegrationTest
     assert_match(@goal.name, response.body)
   end
 
+  test "show renders the monthly-target status callout for a goal with a target_date" do
+    account = Account.create!(family: @user.family, accountable: Depository.new, name: "Behind pace savings", currency: "USD", balance: 0)
+    goal = @user.family.goals.create!(name: "Behind pace goal", target_amount: 3_000, target_date: 90.days.from_now.to_date, currency: "USD") do |g|
+      g.goal_accounts.build(account: account)
+    end
+    assert_equal :behind, goal.status
+
+    get goal_url(goal)
+
+    assert_response :success
+    assert_match I18n.t("goals.status.behind"), response.body
+  end
+
+  test "show renders the open-ended callout when target_date is absent" do
+    goal = goals(:emergency_fund)
+    assert_nil goal.target_date
+
+    get goal_url(goal)
+
+    assert_response :success
+    assert_match I18n.t("goals.show.status_callout.no_target_date"), response.body
+  end
+
   test "new renders the modal form" do
     get new_goal_url
     assert_response :success
