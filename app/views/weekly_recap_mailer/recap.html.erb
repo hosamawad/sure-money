@@ -1,0 +1,53 @@
+<h1><%= t(".greeting", name: @user.first_name) %></h1>
+
+<p><%= t(".intro", family: @recap.family.name) %></p>
+
+<div style="text-align: left; margin: 24px 0;">
+  <p style="margin: 0 0 8px;">
+    <strong><%= t(".spent_label") %>:</strong> <%= @recap.spend_money.format %>
+  </p>
+  <p style="margin: 0 0 8px;">
+    <strong><%= t(".income_label") %>:</strong> <%= @recap.income_money.format %>
+  </p>
+  <p style="margin: 0;">
+    <strong><%= t(".net_label") %>:</strong> <%= @recap.net_money.format %>
+  </p>
+</div>
+
+<div style="text-align: left; margin: 24px 0;">
+  <h2 style="font-size: 18px; color: #1e293b; margin-bottom: 8px;"><%= t(".top_categories_title") %></h2>
+  <% if @recap.top_categories.any? %>
+    <% @recap.top_categories.each do |category_spend| %>
+      <p style="margin: 0 0 4px;"><%= category_spend.category.name %> — <%= category_spend.total_money.format %></p>
+    <% end %>
+  <% else %>
+    <p style="margin: 0;"><%= t(".no_categories") %></p>
+  <% end %>
+</div>
+
+<div style="text-align: left; margin: 24px 0;">
+  <h2 style="font-size: 18px; color: #1e293b; margin-bottom: 8px;"><%= t(".upcoming_bills_title") %></h2>
+  <% if @recap.upcoming_bills.any? %>
+    <p style="margin: 0 0 8px;">
+      <%= t(".upcoming_bills_summary", count: @recap.upcoming_bills_count, amount: @recap.upcoming_bills_total_money.format) %>
+    </p>
+    <% @recap.upcoming_bills.each do |bill| %>
+      <p style="margin: 0 0 4px;"><%= bill.name %> — <%= bill.amount_money.format %> (<%= l(bill.date, format: :long) %>)</p>
+    <% end %>
+  <% else %>
+    <p style="margin: 0;"><%= t(".no_upcoming_bills") %></p>
+  <% end %>
+</div>
+
+<% if @recap.any_recent_insights? %>
+  <div style="text-align: left; margin: 24px 0;">
+    <h2 style="font-size: 18px; color: #1e293b; margin-bottom: 8px;"><%= t(".insights_title") %></h2>
+    <% @recap.recent_insights.each do |insight| %>
+      <p style="margin: 0 0 4px;"><strong><%= insight.title %></strong><br><%= insight.body %></p>
+    <% end %>
+  </div>
+<% end %>
+
+<%= link_to t(".cta", product_name: product_name), @app_url, class: "button" %>
+
+<p class="footer"><%= t(".reason") %></p>

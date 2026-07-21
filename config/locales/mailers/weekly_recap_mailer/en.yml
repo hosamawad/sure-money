@@ -1,0 +1,5 @@
+---
+en:
+  weekly_recap_mailer:
+    recap:
+      subject: "Your week with %{product_name}: %{amount} spent"
