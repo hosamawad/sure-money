@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_15_084512) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_21_172849) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2129,8 +2129,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_15_084512) do
     t.string "role", default: "member", null: false
     t.datetime "rule_prompt_dismissed_at"
     t.boolean "rule_prompts_disabled", default: false
+    t.datetime "set_onboarding_budget_at"
     t.datetime "set_onboarding_goals_at"
     t.datetime "set_onboarding_preferences_at"
+    t.datetime "set_onboarding_subscriptions_at"
     t.boolean "show_ai_sidebar", default: true
     t.boolean "show_sidebar", default: true
     t.string "theme", default: "system"

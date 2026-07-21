@@ -275,6 +275,8 @@ Rails.application.routes.draw do
     collection do
       get :preferences
       get :goals
+      get :subscriptions
+      get :budget
       get :trial
     end
   end

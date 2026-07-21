@@ -6,6 +6,8 @@ en:
       setup: Setup
       preferences: Preferences
       goals: Goals
+      subscriptions: Subscriptions
+      budget: Budget
       start: Start
     logout:
       sign_out: Sign out
@@ -50,6 +52,22 @@ en:
       optimization: Analyze and optimize accounts
       reduce_stress: Reduce financial stress or anxiety
       submit: Next
+    subscriptions:
+      title: Review your subscriptions
+      subtitle: We spotted these recurring charges from your linked accounts.
+      mo: mo
+      annualized_hook: You're spending ~%{amount}/yr on subscriptions.
+      empty_title: No subscriptions detected yet
+      empty_description: We'll spot these automatically as your transactions sync.
+      submit: Looks right, continue
+    budget:
+      title: Set up a starter budget
+      subtitle: A budget helps you stay on track for the month ahead.
+      suggested_label: Suggested monthly budget
+      suggested_description: Based on your recent average spending.
+      no_history_description: We'll suggest a starter budget once we see some spending history.
+      submit: Set up my budget
+      skip: Skip for now
     trial:
       title: Try Sure for 45 days
       data_deletion: Data will be deleted then

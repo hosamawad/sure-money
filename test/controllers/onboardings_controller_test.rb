@@ -100,6 +100,61 @@ class OnboardingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "should get subscriptions" do
+    get subscriptions_onboarding_url
+    assert_response :success
+    assert_select "h1", text: /subscriptions/i
+  end
+
+  test "subscriptions page shows detected recurring transactions" do
+    get subscriptions_onboarding_url
+    assert_response :success
+
+    assert_select "p", text: recurring_transactions(:netflix_subscription).merchant.name
+    assert_match /spending/, response.body
+  end
+
+  test "subscriptions page shows empty state when no recurring transactions detected" do
+    @user.update!(family: families(:empty))
+    sign_in @user
+
+    get subscriptions_onboarding_url
+    assert_response :success
+    assert_select "p", text: /No subscriptions detected yet/i
+  end
+
+  test "should get budget" do
+    get budget_onboarding_url
+    assert_response :success
+    assert_select "h1", text: /budget/i
+  end
+
+  test "budget step bootstraps a budget for the current month" do
+    empty_family = families(:empty)
+    @user.update!(family: empty_family)
+    sign_in @user
+
+    assert_difference "empty_family.budgets.count", 1 do
+      get budget_onboarding_url
+    end
+    assert_response :success
+  end
+
+  test "completing the budget step marks the user onboarded" do
+    @user.update!(onboarded_at: nil)
+
+    patch user_url(@user), params: {
+      user: {
+        redirect_to: "budget_page",
+        set_onboarding_budget_at: Time.current,
+        onboarded_at: Time.current
+      }
+    }
+
+    assert_redirected_to budgets_url
+    assert @user.reload.onboarded?
+  end
+
   test "preferences page shows currency formatting example" do
     get preferences_onboarding_url
     assert_response :success

@@ -4,7 +4,9 @@
   { name: t("onboardings.header.setup"), path: onboarding_path, is_complete: user.first_name.present?, step_number: 1 },
   { name: t("onboardings.header.preferences"), path: preferences_onboarding_path, is_complete: user.set_onboarding_preferences_at.present?, step_number: 2 },
   { name: t("onboardings.header.goals"), path: goals_onboarding_path, is_complete: user.set_onboarding_goals_at.present?, step_number: 3 },
-  { name: t("onboardings.header.start"), path: trial_onboarding_path, is_complete: user.onboarded?, step_number: 4 },
+  { name: t("onboardings.header.subscriptions"), path: subscriptions_onboarding_path, is_complete: user.set_onboarding_subscriptions_at.present?, step_number: 4 },
+  { name: t("onboardings.header.budget"), path: budget_onboarding_path, is_complete: user.set_onboarding_budget_at.present?, step_number: 5 },
+  { name: t("onboardings.header.start"), path: trial_onboarding_path, is_complete: user.onboarded?, step_number: 6 },
 ] %>
 
 <%# Don't show last step if self hosted %>
