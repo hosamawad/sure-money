@@ -1,0 +1,8 @@
+en:
+  pwa:
+    offline:
+      title: "Offline - %{product_name}"
+      heading_line_1: "We're experiencing"
+      heading_line_2: "technical difficulties"
+      description: "It looks like you're offline or we can't reach our servers right now. Please check your connection and try again."
+      reload_button: "Reload"
