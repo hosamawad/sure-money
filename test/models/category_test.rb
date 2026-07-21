@@ -77,4 +77,25 @@ class CategoryTest < ActiveSupport::TestCase
       assert_includes category.errors[:color], "is invalid"
     end
   end
+
+  test "budget_bucket defaults to flex" do
+    category = Category.create!(name: "New Category #{Time.now.to_f}", color: "#123456", family: @family)
+
+    assert category.flex?
+    assert_equal "flex", category.budget_bucket
+  end
+
+  test "budget_bucket accepts fixed, flex, and non_monthly" do
+    %w[fixed flex non_monthly].each do |bucket|
+      category = Category.new(name: "Category #{bucket} #{Time.now.to_f}", color: "#123456", lucide_icon: "shapes", family: @family, budget_bucket: bucket)
+      assert category.valid?, "#{bucket} should be a valid budget_bucket"
+      assert_equal bucket, category.budget_bucket
+    end
+  end
+
+  test "budget_bucket rejects invalid values" do
+    assert_raises(ArgumentError) do
+      Category.new(budget_bucket: "unknown")
+    end
+  end
 end

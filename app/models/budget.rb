@@ -283,6 +283,34 @@ class Budget < ApplicationRecord
   end
 
   # =============================================================================
+  # Flex budgeting: Fixed / Flex / Non-monthly buckets (Monarch-style)
+  # =============================================================================
+
+  # Sum of budgeted_spending for each bucket, keyed by Category.budget_buckets keys.
+  # Only top-level categories are considered, since a parent's budgeted_spending
+  # already encompasses its subcategories (see BudgetCategory#sync_parent_budgeted_spending!).
+  def budgeted_by_bucket
+    @budgeted_by_bucket ||= aggregate_by_bucket { |bc| bc.budgeted_spending || 0 }
+  end
+
+  # Sum of actual spending for each bucket, keyed by Category.budget_buckets keys.
+  def actual_by_bucket
+    @actual_by_bucket ||= aggregate_by_bucket { |bc| budget_category_actual_spending(bc) }
+  end
+
+  # Remaining (budgeted - actual) for each bucket, keyed by Category.budget_buckets keys.
+  def available_by_bucket
+    @available_by_bucket ||= Category.budget_buckets.keys.index_with do |bucket|
+      Money.new(budgeted_by_bucket[bucket].amount - actual_by_bucket[bucket].amount, currency)
+    end
+  end
+
+  # Headline number: how much is left to spend in the Flex bucket this period.
+  def flex_available_to_spend
+    available_by_bucket["flex"]
+  end
+
+  # =============================================================================
   # Income: How much user earned relative to what they expected to earn
   # =============================================================================
   def estimated_income
@@ -310,6 +338,20 @@ class Budget < ApplicationRecord
   end
 
   private
+    # Sums the block's amount over top-level (non-subcategory) budget_categories,
+    # grouped by the category's budget_bucket, and wraps each total in Money.
+    def aggregate_by_bucket
+      totals = Category.budget_buckets.keys.index_with { 0 }
+
+      budget_categories.each do |bc|
+        next if bc.subcategory?
+
+        totals[bc.category.budget_bucket] += yield(bc)
+      end
+
+      totals.transform_values { |amount| Money.new(amount, currency) }
+    end
+
     def income_statement
       @income_statement ||= family.income_statement(user: current_user)
     end

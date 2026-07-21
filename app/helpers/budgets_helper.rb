@@ -10,6 +10,18 @@ module BudgetsHelper
     @budget_categories_view_state[budget.object_id] ||= build_budget_categories_view_state(budget)
   end
 
+  # Splits a list of BudgetCategory::Group into a hash keyed by Category.budget_buckets
+  # keys ("fixed", "flex", "non_monthly"), preserving the incoming order within each bucket.
+  def budget_groups_by_bucket(groups)
+    buckets = Category.budget_buckets.keys.index_with { [] }
+
+    groups.each do |group|
+      buckets[group.category.budget_bucket] << group
+    end
+
+    buckets
+  end
+
   private
 
     def build_budget_categories_view_state(budget)

@@ -46,6 +46,20 @@ en:
       over_budget_categories:
         short_title: Over Budget
         title: Over Budget
+      buckets:
+        empty: No categories in this budget yet.
+        subtotal:
+          budgeted: "%{amount} budgeted"
+          actual: "%{amount} spent"
+          remaining: "%{amount} left"
+        fixed:
+          title: Fixed
+        flex:
+          title: Flex
+        non_monthly:
+          title: Non-monthly
+      flex_headline:
+        label: Flex left to spend
       filter:
         all: All
         aria_label: Filter budget categories

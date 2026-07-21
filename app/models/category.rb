@@ -12,9 +12,12 @@ class Category < ApplicationRecord
          dependent: :nullify
   belongs_to :parent, class_name: "Category", optional: true
 
+  enum :budget_bucket, { fixed: "fixed", flex: "flex", non_monthly: "non_monthly" }
+
   validates :name, :color, :lucide_icon, :family, presence: true
   validates :color, format: { with: /\A#[0-9A-Fa-f]{6}\z/ }
   validates :name, uniqueness: { scope: :family_id }
+  validates :budget_bucket, presence: true
 
   validate :category_level_limit
 

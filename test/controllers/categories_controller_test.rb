@@ -107,6 +107,15 @@ class CategoriesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "edit renders a budget bucket selector" do
+    get edit_category_url(categories(:food_and_drink))
+    assert_response :success
+    assert_select "select#category_budget_bucket"
+    assert_select "select#category_budget_bucket option[value=?]", "fixed"
+    assert_select "select#category_budget_bucket option[value=?]", "flex"
+    assert_select "select#category_budget_bucket option[value=?]", "non_monthly"
+  end
+
   test "update" do
     new_color = Category::COLORS.without(categories(:income).color).sample
 
@@ -117,6 +126,15 @@ class CategoriesControllerTest < ActionDispatch::IntegrationTest
             name: "New Name",
             color: new_color } }
       end
+    end
+
+    assert_redirected_to categories_url
+  end
+
+  test "update can change the budget bucket" do
+    assert_changes -> { categories(:food_and_drink).reload.budget_bucket }, from: "flex", to: "fixed" do
+      patch category_url(categories(:food_and_drink)), params: {
+        category: { budget_bucket: "fixed" } }
     end
 
     assert_redirected_to categories_url

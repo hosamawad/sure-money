@@ -51,6 +51,15 @@
     <%= content_tag :div,
       class: "w-full bg-container rounded-xl shadow-border-xs p-4",
       data: (has_over_budget ? { controller: "budget-filter" } : {}) do %>
+      <% if @budget.initialized? %>
+        <div class="flex items-center justify-between gap-2 mb-4 p-4 rounded-lg bg-container-inset flex-wrap">
+          <span class="text-sm text-secondary"><%= t("budgets.show.flex_headline.label") %></span>
+          <span class="text-lg font-medium privacy-sensitive <%= @budget.flex_available_to_spend.negative? ? "text-destructive" : "text-primary" %>">
+            <%= format_money(@budget.flex_available_to_spend) %>
+          </span>
+        </div>
+      <% end %>
+
       <div class="flex items-center mb-4 flex-nowrap justify-between">
         <h2 class="text-lg font-medium shrink-0">
           <%= t("budgets.show.categories.title") %>

@@ -74,6 +74,13 @@
       </div>
     </section>
 
+    <section class="space-y-2">
+      <%= f.select :budget_bucket,
+            Category.budget_buckets.keys.map { |bucket| [ t(".budget_bucket_options.#{bucket}.label"), bucket ] },
+            { label: t(".budget_bucket_label") } %>
+      <p class="text-sm text-secondary"><%= t(".budget_bucket_options.#{category.budget_bucket}.helper_text") %></p>
+    </section>
+
     <section>
       <%= hidden_field_tag :transaction_id, params[:transaction_id] %>
       <%= f.submit %>

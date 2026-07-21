@@ -21,6 +21,17 @@ en:
       icon: Icon
       auto_adjust: auto-adjust.
       poor_contrast: "Poor contrast, choose a darker color or"
+      budget_bucket_label: Budget bucket
+      budget_bucket_options:
+        fixed:
+          label: Fixed
+          helper_text: "Predictable costs that rarely change, like rent or insurance."
+        flex:
+          label: Flex
+          helper_text: "Discretionary spending that varies month to month, like groceries or dining."
+        non_monthly:
+          label: Non-monthly
+          helper_text: "Annual or irregular costs, like car registration or gifts."
     destroy_all:
       success: All categories deleted
     index:

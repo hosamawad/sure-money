@@ -428,6 +428,73 @@ class BudgetTest < ActiveSupport::TestCase
     assert_not_nil budget.previous_budget_param
   end
 
+  test "aggregates budgeted, actual, and available by bucket across fixed, flex, and non_monthly categories" do
+    family = families(:empty)
+    budget = Budget.find_or_bootstrap(family, start_date: Date.current.beginning_of_month)
+    account = Account.create!(
+      family: family,
+      accountable: Depository.new,
+      name: "Bucket Test Account",
+      status: "active",
+      currency: "USD",
+      balance: 1000
+    )
+
+    fixed_category = Category.create!(name: "Rent #{Time.now.to_f}", family: family, color: "#111111", budget_bucket: "fixed")
+    flex_category = Category.create!(name: "Groceries #{Time.now.to_f}", family: family, color: "#222222", budget_bucket: "flex")
+    non_monthly_category = Category.create!(name: "Car Registration #{Time.now.to_f}", family: family, color: "#333333", budget_bucket: "non_monthly")
+
+    budget.sync_budget_categories
+
+    fixed_bc = budget.budget_categories.find_by!(category: fixed_category)
+    flex_bc = budget.budget_categories.find_by!(category: flex_category)
+    non_monthly_bc = budget.budget_categories.find_by!(category: non_monthly_category)
+
+    fixed_bc.update!(budgeted_spending: 1000, currency: "USD")
+    flex_bc.update!(budgeted_spending: 400, currency: "USD")
+    non_monthly_bc.update!(budgeted_spending: 200, currency: "USD")
+
+    Entry.create!(account: account, entryable: Transaction.create!(category: fixed_category), date: Date.current, name: "Rent payment", amount: 900, currency: "USD")
+    Entry.create!(account: account, entryable: Transaction.create!(category: flex_category), date: Date.current, name: "Grocery run", amount: 450, currency: "USD")
+    Entry.create!(account: account, entryable: Transaction.create!(category: non_monthly_category), date: Date.current, name: "Registration fee", amount: 50, currency: "USD")
+
+    budget = Budget.find(budget.id)
+
+    assert_equal 1000, budget.budgeted_by_bucket["fixed"].amount
+    assert_equal 400, budget.budgeted_by_bucket["flex"].amount
+    assert_equal 200, budget.budgeted_by_bucket["non_monthly"].amount
+
+    assert_equal 900, budget.actual_by_bucket["fixed"].amount
+    assert_equal 450, budget.actual_by_bucket["flex"].amount
+    assert_equal 50, budget.actual_by_bucket["non_monthly"].amount
+
+    assert_equal 100, budget.available_by_bucket["fixed"].amount
+    assert_equal(-50, budget.available_by_bucket["flex"].amount)
+    assert_equal 150, budget.available_by_bucket["non_monthly"].amount
+
+    assert_equal budget.available_by_bucket["flex"], budget.flex_available_to_spend
+  end
+
+  test "bucket aggregation excludes subcategories to avoid double-counting parent budgets" do
+    family = families(:empty)
+    budget = Budget.find_or_bootstrap(family, start_date: Date.current.beginning_of_month)
+
+    parent_category = Category.create!(name: "Utilities #{Time.now.to_f}", family: family, color: "#444444", budget_bucket: "fixed")
+    child_category = Category.create!(name: "Electric #{Time.now.to_f}", family: family, color: "#555555", parent: parent_category, budget_bucket: "flex")
+
+    budget.sync_budget_categories
+
+    parent_bc = budget.budget_categories.find_by!(category: parent_category)
+    parent_bc.update!(budgeted_spending: 300, currency: "USD")
+
+    budget = Budget.find(budget.id)
+
+    # The subcategory should not contribute its own bucket total; the parent's
+    # budgeted_spending already encompasses it.
+    assert_equal 300, budget.budgeted_by_bucket["fixed"].amount
+    assert_equal 0, budget.budgeted_by_bucket["flex"].amount
+  end
+
   test "uncategorized budget category actual spending reflects uncategorized transactions" do
     family = families(:dylan_family)
     budget = Budget.find_or_bootstrap(family, start_date: Date.current.beginning_of_month)
