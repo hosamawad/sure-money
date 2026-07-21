@@ -1,0 +1,177 @@
+# Cancellation Playbooks registry (F-206)
+#
+# Best-effort, community-updatable guide for cancelling common recurring
+# subscriptions. Entries are keyed by a *normalized* merchant name (see
+# CancellationPlaybook.normalize in app/models/cancellation_playbook.rb --
+# lowercase, punctuation stripped, whitespace collapsed, common corporate
+# suffixes dropped).
+#
+# Cancellation flows change often and vary by plan/region, so treat every
+# field here as "best effort, last verified by a contributor at some point"
+# rather than guaranteed-accurate. If you find a merchant's steps are wrong
+# or stale, please send a PR updating this file -- no code changes required.
+#
+# Each entry supports:
+#   cancel_url: direct link to the cancellation/manage-subscription page (optional)
+#   phone:      customer service phone number, in a tel:-friendly format (optional)
+#   steps:      short, factual, numbered instructions (array of strings)
+#   notes:      optional extra context (proration, retention offers, etc.)
+netflix:
+  cancel_url: "https://www.netflix.com/cancelplan"
+  steps:
+    - "Sign in at netflix.com"
+    - "Go to Account, then select Cancel Membership"
+    - "Confirm cancellation"
+  notes: "Access continues until the end of the current billing period."
+
+spotify:
+  cancel_url: "https://www.spotify.com/account/subscription/"
+  steps:
+    - "Sign in at spotify.com/account"
+    - "Go to Subscription"
+    - "Select Cancel Premium and confirm"
+
+hulu:
+  cancel_url: "https://secure.hulu.com/account/cancel"
+  steps:
+    - "Sign in at hulu.com/account"
+    - "Select Cancel under your subscription"
+    - "Confirm cancellation"
+
+disney plus:
+  cancel_url: "https://www.disneyplus.com/account/subscription"
+  steps:
+    - "Sign in at disneyplus.com"
+    - "Go to Account, then Subscription"
+    - "Select Cancel Subscription and confirm"
+
+max:
+  cancel_url: "https://help.max.com/us/Answer/Detail/000001091"
+  steps:
+    - "Sign in at max.com"
+    - "Go to Account, then Subscription"
+    - "Select Cancel Subscription and confirm"
+  notes: "Formerly HBO Max."
+
+hbo max:
+  cancel_url: "https://help.max.com/us/Answer/Detail/000001091"
+  steps:
+    - "Sign in at max.com"
+    - "Go to Account, then Subscription"
+    - "Select Cancel Subscription and confirm"
+  notes: "HBO Max was rebranded to Max."
+
+amazon prime:
+  cancel_url: "https://www.amazon.com/gp/primecentral"
+  phone: "1-888-280-4331"
+  steps:
+    - "Sign in at amazon.com/primecentral"
+    - "Select Update, cancel and more"
+    - "Select End membership and confirm"
+
+apple:
+  cancel_url: "https://support.apple.com/en-us/HT202039"
+  steps:
+    - "Open Settings on your device, tap your name, then Subscriptions"
+    - "Select the subscription to cancel"
+    - "Tap Cancel Subscription and confirm"
+  notes: "Covers Apple One, Apple Music, iCloud+, and other Apple subscriptions managed through the App Store."
+
+youtube premium:
+  cancel_url: "https://myaccount.google.com/subscriptions"
+  steps:
+    - "Sign in at myaccount.google.com/subscriptions"
+    - "Select YouTube Premium"
+    - "Select Cancel subscription and confirm"
+
+audible:
+  cancel_url: "https://www.audible.com/account/membership"
+  phone: "1-888-283-3593"
+  steps:
+    - "Sign in at audible.com"
+    - "Go to Account details, then Manage membership"
+    - "Select Cancel membership and confirm"
+
+nytimes:
+  cancel_url: "https://myaccount.nytimes.com/seg/subscription"
+  phone: "1-800-698-4637"
+  steps:
+    - "Sign in at nytimes.com/account"
+    - "Go to Subscription settings"
+    - "Select Cancel Subscription and follow the prompts"
+
+planet fitness:
+  phone: "1-844-800-3237"
+  steps:
+    - "Cancellation typically requires an in-person or mailed written request at your home club"
+    - "Check your membership agreement for any notice period"
+    - "Call or visit your home club to confirm the exact process"
+  notes: "Cancellation policy varies by club and membership type; online cancellation is often not available."
+
+adobe:
+  cancel_url: "https://account.adobe.com/plans"
+  phone: "1-800-833-6687"
+  steps:
+    - "Sign in at account.adobe.com/plans"
+    - "Select Manage plan next to your subscription"
+    - "Select Cancel plan and follow the prompts"
+  notes: "Annual plans cancelled early may incur an early termination fee."
+
+peloton:
+  cancel_url: "https://members.onepeloton.com/preferences/membership"
+  steps:
+    - "Sign in at members.onepeloton.com"
+    - "Go to Preferences, then Membership"
+    - "Select Cancel Membership and confirm"
+
+doordash dashpass:
+  cancel_url: "https://www.doordash.com/consumer/dashpass/manage/"
+  steps:
+    - "Sign in at doordash.com"
+    - "Go to Account, then DashPass"
+    - "Select Cancel DashPass and confirm"
+
+instacart plus:
+  cancel_url: "https://www.instacart.com/store/account/instacart-express"
+  steps:
+    - "Sign in at instacart.com"
+    - "Go to Your Instacart+ Membership under Account settings"
+    - "Select End Membership and confirm"
+  notes: "Also known as Instacart Express."
+
+espn plus:
+  cancel_url: "https://www.espn.com/espnplus/subscription-management"
+  steps:
+    - "Sign in at espn.com"
+    - "Go to Subscription Management"
+    - "Select Cancel Subscription and confirm"
+
+paramount plus:
+  cancel_url: "https://www.paramountplus.com/account/"
+  steps:
+    - "Sign in at paramountplus.com/account"
+    - "Select Cancel under your subscription"
+    - "Confirm cancellation"
+
+sirius xm:
+  cancel_url: "https://www.siriusxm.com/manageaccount"
+  phone: "1-866-635-2349"
+  steps:
+    - "Sign in at siriusxm.com/manageaccount"
+    - "Select your subscription, then Cancel"
+    - "Confirm cancellation, or call customer care"
+  notes: "Retention offers are common; be prepared to decline them if you want to fully cancel."
+
+linkedin premium:
+  cancel_url: "https://www.linkedin.com/premium/products/"
+  steps:
+    - "Sign in at linkedin.com"
+    - "Go to Settings, then Access LinkedIn Premium Settings"
+    - "Select Cancel Subscription and confirm"
+
+dropbox:
+  cancel_url: "https://www.dropbox.com/account/plan"
+  steps:
+    - "Sign in at dropbox.com/account/plan"
+    - "Select Cancel Plan"
+    - "Confirm cancellation"
