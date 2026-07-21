@@ -164,6 +164,13 @@ module SettingsHelper
     time_ago_in_words(time).sub(/\Aabout /, "")
   end
 
+  # `<option>` pairs for a 24-hour select, formatted with a leading zero
+  # (e.g. "22:00") so quiet-hours start/end read unambiguously regardless of
+  # locale. Used by settings/notifications#show.
+  def hour_options
+    (0..23).map { |hour| [ format("%02d:00", hour), hour ] }
+  end
+
   private
     def sync_based_summary(provider_key)
       health = @provider_sync_health&.dig(provider_key) || {}

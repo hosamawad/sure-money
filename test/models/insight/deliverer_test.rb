@@ -97,6 +97,65 @@ class Insight::DelivererTest < ActiveSupport::TestCase
     assert_nil @cash_flow.reload.delivered_at
   end
 
+  test "does not deliver a muted insight type but still delivers other types" do
+    @family.update!(notify_by_email: true, muted_insight_types: [ "spending_anomaly" ])
+
+    assert_enqueued_emails 2 do
+      deliver([ @spending, @cash_flow ])
+    end
+
+    assert_nil @spending.reload.delivered_at
+    assert @cash_flow.reload.delivered_at.present?
+  end
+
+  test "delivers again once a type is unmuted" do
+    @family.update!(notify_by_email: true, muted_insight_types: [ "spending_anomaly" ])
+    deliver([ @spending ])
+    assert_nil @spending.reload.delivered_at
+
+    @family.update!(muted_insight_types: [])
+    assert_enqueued_emails 2 do
+      deliver([ @spending ])
+    end
+    assert @spending.reload.delivered_at.present?
+  end
+
+  test "suppresses out-of-app delivery during quiet hours but keeps delivered_at nil for the next run" do
+    @family.update!(notify_by_email: true, timezone: "UTC", quiet_hours_enabled: true, quiet_hours_start: 22, quiet_hours_end: 7)
+
+    travel_to Time.utc(2026, 1, 1, 23, 0, 0) do
+      assert_no_enqueued_emails do
+        deliver([ @spending, @cash_flow ])
+      end
+    end
+
+    assert_nil @spending.reload.delivered_at
+    assert_nil @cash_flow.reload.delivered_at
+  end
+
+  test "delivers outside the quiet hours window" do
+    @family.update!(notify_by_email: true, timezone: "UTC", quiet_hours_enabled: true, quiet_hours_start: 22, quiet_hours_end: 7)
+
+    travel_to Time.utc(2026, 1, 1, 12, 0, 0) do
+      assert_enqueued_emails 4 do
+        deliver([ @spending, @cash_flow ])
+      end
+    end
+
+    assert @spending.reload.delivered_at.present?
+    assert @cash_flow.reload.delivered_at.present?
+  end
+
+  test "ignores quiet hours when disabled even during the configured window" do
+    @family.update!(notify_by_email: true, timezone: "UTC", quiet_hours_enabled: false, quiet_hours_start: 22, quiet_hours_end: 7)
+
+    travel_to Time.utc(2026, 1, 1, 23, 0, 0) do
+      assert_enqueued_emails 4 do
+        deliver([ @spending, @cash_flow ])
+      end
+    end
+  end
+
   test "stamps delivered_at even when the ntfy push fails" do
     @family.update!(notify_by_ntfy: true, ntfy_topic: "fam-alerts")
     http = stub("http")

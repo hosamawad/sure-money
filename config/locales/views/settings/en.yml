@@ -132,6 +132,13 @@ en:
         ntfy_topic_placeholder: e.g. my-family-finances
         ntfy_server_url_label: ntfy server URL
         ntfy_server_url_hint: Leave blank to use %{default_server}. Set this only if you run your own ntfy server.
+        insight_types_label: Alert types
+        insight_types_description: Choose which kinds of insights are emailed or pushed. Unchecked types still appear in your insights feed.
+        quiet_hours_label: Quiet hours
+        quiet_hours_description: Hold email and push alerts during a window each night. Insights still appear in your feed right away.
+        quiet_hours_start_label: Start
+        quiet_hours_end_label: End
+        quiet_hours_timezone_hint: Hours use your %{timezone} timezone.
         save: Save
       update:
         success: Notification settings updated.

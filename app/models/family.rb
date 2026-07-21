@@ -121,6 +121,9 @@ class Family < ApplicationRecord
   validates :moniker, inclusion: { in: MONIKERS }
   validates :assistant_type, inclusion: { in: ASSISTANT_TYPES }
   validates :default_account_sharing, inclusion: { in: SHARING_DEFAULTS }
+  validates :quiet_hours_start, inclusion: { in: 0..23 }
+  validates :quiet_hours_end, inclusion: { in: 0..23 }
+  validate :muted_insight_types_are_known_types
 
   before_validation :normalize_enabled_currencies!
 
@@ -150,6 +153,32 @@ class Family < ApplicationRecord
     enabled_currency_objects(extra:).reject { |currency| currency.iso_code == primary_currency_code }
   end
 
+
+  # Per-insight-type opt-out (F-172). `muted_insight_types` stores the types
+  # this family does NOT want emailed/pushed; absence from the array is the
+  # "on" state, so a brand-new family with an empty array gets every
+  # currently-deliverable type without a backfill migration.
+  def notifies_insight_type?(insight_type)
+    !Array(muted_insight_types).include?(insight_type)
+  end
+
+  # True when `time` (family's own timezone) falls inside the configured
+  # quiet-hours window. Out-of-app delivery (email/ntfy) is suppressed during
+  # this window; the in-app insight feed is unaffected. Handles windows that
+  # wrap past midnight (e.g. 22 -> 7).
+  def quiet_hours_active?(time = Time.current)
+    return false unless quiet_hours_enabled?
+
+    hour = time.in_time_zone(timezone.presence || "UTC").hour
+
+    if quiet_hours_start == quiet_hours_end
+      true
+    elsif quiet_hours_start < quiet_hours_end
+      hour >= quiet_hours_start && hour < quiet_hours_end
+    else
+      hour >= quiet_hours_start || hour < quiet_hours_end
+    end
+  end
 
   def moniker_label
     case moniker.presence
@@ -450,6 +479,11 @@ class Family < ApplicationRecord
         .joins("INNER JOIN depositories ON depositories.id = accounts.accountable_id AND accounts.accountable_type = 'Depository'")
         .where(depositories: { subtype: Depository::TAX_ADVANTAGED_SUBTYPES })
         .pluck(:id)
+    end
+
+    def muted_insight_types_are_known_types
+      unknown = Array(muted_insight_types) - Insight::TYPES
+      errors.add(:muted_insight_types, :inclusion) if unknown.any?
     end
 
     def normalize_enabled_currencies!

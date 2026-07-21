@@ -22,6 +22,39 @@
         label: t(".ntfy_server_url_label"),
         placeholder: Notification::Ntfy::DEFAULT_SERVER_URL %>
     <p class="text-xs text-secondary"><%= t(".ntfy_server_url_hint", default_server: Notification::Ntfy::DEFAULT_SERVER_URL) %></p>
+
+    <div class="space-y-2 pt-2">
+      <p class="text-primary font-medium text-sm"><%= t(".insight_types_label") %></p>
+      <p class="text-secondary text-xs"><%= t(".insight_types_description") %></p>
+      <div class="divide-y divide-alpha-black-50 theme-dark:divide-alpha-white-50 rounded-xl border border-secondary">
+        <% Insight::Deliverer::DELIVERABLE_TYPES.each do |insight_type| %>
+          <label for="family_enabled_insight_types_<%= insight_type %>" class="flex cursor-pointer items-center justify-between gap-4 px-4 py-3">
+            <span class="text-sm text-primary"><%= t("insights.types.#{insight_type}") %></span>
+            <%= check_box_tag "family[enabled_insight_types][]",
+                insight_type,
+                @family.notifies_insight_type?(insight_type),
+                id: "family_enabled_insight_types_#{insight_type}",
+                class: "checkbox" %>
+          </label>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="space-y-2 pt-2">
+      <label for="family_quiet_hours_enabled" class="flex cursor-pointer items-center gap-4 justify-between">
+        <div class="text-sm space-y-1">
+          <p class="text-primary font-medium"><%= t(".quiet_hours_label") %></p>
+          <p class="text-secondary"><%= t(".quiet_hours_description") %></p>
+        </div>
+        <%= form.toggle :quiet_hours_enabled %>
+      </label>
+      <div class="grid grid-cols-2 gap-4">
+        <%= form.select :quiet_hours_start, hour_options, { label: t(".quiet_hours_start_label") } %>
+        <%= form.select :quiet_hours_end, hour_options, { label: t(".quiet_hours_end_label") } %>
+      </div>
+      <p class="text-xs text-secondary"><%= t(".quiet_hours_timezone_hint", timezone: @family.timezone.presence || "UTC") %></p>
+    </div>
+
     <%= form.submit t(".save") %>
   <% end %>
 <% end %>

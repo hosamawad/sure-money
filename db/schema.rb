@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_21_172849) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_21_183823) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -765,11 +765,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_21_172849) do
     t.string "locale", default: "en"
     t.string "moniker", default: "Family", null: false
     t.integer "month_start_day", default: 1, null: false
+    t.string "muted_insight_types", default: [], null: false, array: true
     t.string "name"
     t.boolean "notify_by_email", default: false, null: false
     t.boolean "notify_by_ntfy", default: false, null: false
     t.string "ntfy_server_url"
     t.string "ntfy_topic"
+    t.boolean "quiet_hours_enabled", default: false, null: false
+    t.integer "quiet_hours_end", default: 7, null: false
+    t.integer "quiet_hours_start", default: 22, null: false
     t.boolean "recurring_transactions_disabled", default: false, null: false
     t.string "stripe_customer_id"
     t.string "timezone"

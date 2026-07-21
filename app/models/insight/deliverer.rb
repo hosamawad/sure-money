@@ -22,8 +22,16 @@ class Insight::Deliverer
   def deliver(insights)
     return unless email_enabled? || ntfy_enabled?
 
+    # Quiet hours only hold back the out-of-app push/email; the insight
+    # already exists in the feed (upsert_insights created/refreshed the row
+    # before Deliverer ever runs), and leaving `delivered_at` nil is exactly
+    # what lets the next nightly run outside the window pick it up.
+    return if family.quiet_hours_active?
+
     deliverable = insights.select do |insight|
-      DELIVERABLE_TYPES.include?(insight.insight_type) && insight.delivered_at.nil?
+      DELIVERABLE_TYPES.include?(insight.insight_type) &&
+        insight.delivered_at.nil? &&
+        family.notifies_insight_type?(insight.insight_type)
     end
 
     deliverable.each do |insight|
