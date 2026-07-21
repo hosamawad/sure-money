@@ -66,3 +66,9 @@ sweep_expired_goal_pledges:
   class: "SweepExpiredGoalPledgesJob"
   queue: "scheduled"
   description: "Marks goal pledges that passed their 7-day window as expired"
+
+send_weekly_recap:
+  cron: "0 8 * * 1" # Monday at 8:00 AM UTC
+  class: "WeeklyRecapJob"
+  queue: "scheduled"
+  description: "Emails each family a weekly recap of spend, upcoming bills, and anomalies"

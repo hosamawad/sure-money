@@ -1,0 +1,19 @@
+---
+en:
+  weekly_recap_mailer:
+    recap:
+      greeting: "Hi %{name},"
+      intro: "Here's how the last 7 days looked for %{family}."
+      spent_label: Spent
+      income_label: Income
+      net_label: Net
+      top_categories_title: Top categories
+      no_categories: No categorized spending this week.
+      upcoming_bills_title: Upcoming bills (next 7 days)
+      upcoming_bills_summary:
+        one: "%{count} bill totaling %{amount}"
+        other: "%{count} bills totaling %{amount}"
+      no_upcoming_bills: No bills expected in the next 7 days.
+      insights_title: Worth a look
+      cta: Open %{product_name}
+      reason: You're receiving this weekly recap because email notifications are enabled for your household.
