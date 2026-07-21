@@ -770,7 +770,9 @@ GEM
     stimulus-rails (1.3.4)
       railties (>= 6.0.0)
     stringio (3.2.0)
-    stripe (15.3.0)
+    stripe (19.3.1)
+      bigdecimal
+      logger
     swd (2.0.3)
       activesupport (>= 3)
       attr_required (>= 0.0.5)
