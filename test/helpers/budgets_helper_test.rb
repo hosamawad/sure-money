@@ -104,4 +104,20 @@ class BudgetsHelperTest < ActionView::TestCase
     assert_equal [ child.id ], group.budget_subcategories.map(&:category_id)
     assert group.budget_subcategories.first.any_over_budget?
   end
+
+  test "budget_groups_by_bucket splits groups into fixed, flex, and non_monthly" do
+    fixed_category = Category.create!(name: "Helper Fixed #{SecureRandom.hex(4)}", family: @family, color: "#111111", budget_bucket: "fixed")
+    non_monthly_category = Category.create!(name: "Helper Non-monthly #{SecureRandom.hex(4)}", family: @family, color: "#222222", budget_bucket: "non_monthly")
+
+    fixed_bc = BudgetCategory.create!(budget: @budget, category: fixed_category, budgeted_spending: 100, currency: "USD")
+    non_monthly_bc = BudgetCategory.create!(budget: @budget, category: non_monthly_category, budgeted_spending: 50, currency: "USD")
+
+    groups = BudgetCategory::Group.for([ @parent_budget_category, fixed_bc, non_monthly_bc ])
+    buckets = budget_groups_by_bucket(groups)
+
+    assert_equal [ "fixed", "flex", "non_monthly" ].sort, buckets.keys.sort
+    assert_equal [ fixed_category.id ], buckets["fixed"].map { |g| g.budget_category.category_id }
+    assert_equal [ @parent_category.id ], buckets["flex"].map { |g| g.budget_category.category_id }
+    assert_equal [ non_monthly_category.id ], buckets["non_monthly"].map { |g| g.budget_category.category_id }
+  end
 end

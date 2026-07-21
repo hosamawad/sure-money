@@ -24,32 +24,58 @@
   <!-- Section Body -->
   <div class="bg-container py-1 shadow-border-xs rounded-md">
 
-    <% groups.each_with_index do |group, index| %>
+    <% if over_budget_mode %>
+      <% groups.each_with_index do |group, index| %>
+        <%= render "shared/ruler" unless index == 0 %>
+        <%= render "budgets/category_group",
+          group: group,
+          parent_visible: group.budget_category.any_over_budget?,
+          over_budget_mode: true %>
+      <% end %>
 
-      <%# derive parent visibility based on mode %>
-      <%
-        parent_visible =
-          if over_budget_mode
-            group.budget_category.any_over_budget?
-          else
-            budget.initialized? ? group.budget_category.visible_on_track? : true
-          end
-      %>
-    <%= render "shared/ruler" unless index == 0 %>
-      <%= render "budgets/category_group",
-        group: group,
-        parent_visible: parent_visible,
-        over_budget_mode: over_budget_mode %>
+      <% if show_uncategorized %>
+        <%= render "shared/ruler" unless groups.size == 0 %>
+        <div class="py-2">
+          <%= render "budget_categories/budget_category",
+            budget_category: uncategorized,
+            show_budget_meta: uncategorized.over_budget_with_budget? %>
+        </div>
+      <% end %>
+    <% else %>
+      <%# Group the on-track category list into Fixed / Flex / Non-monthly buckets %>
+      <% bucket_groups = budget_groups_by_bucket(groups) %>
+      <% rendered_bucket = false %>
 
-    <% end %>
+      <% Category.budget_buckets.keys.each do |bucket| %>
+        <% bucket_show_uncategorized = show_uncategorized && bucket == "flex" %>
+        <% next if bucket_groups[bucket].empty? && !bucket_show_uncategorized %>
 
-    <% if show_uncategorized %>
-      <%= render "shared/ruler" unless groups.size == 0 %>
-      <div class="py-2">
-        <%= render "budget_categories/budget_category",
-          budget_category: uncategorized,
-          show_budget_meta: (over_budget_mode ? uncategorized.over_budget_with_budget? : true) %>
-      </div>
+        <%= render "shared/ruler" if rendered_bucket %>
+        <% rendered_bucket = true %>
+
+        <%= render "budgets/bucket_subtotal", budget: budget, bucket: bucket %>
+
+        <% bucket_groups[bucket].each_with_index do |group, index| %>
+          <%= render "shared/ruler" unless index == 0 %>
+          <%= render "budgets/category_group",
+            group: group,
+            parent_visible: budget.initialized? ? group.budget_category.visible_on_track? : true,
+            over_budget_mode: false %>
+        <% end %>
+
+        <% if bucket_show_uncategorized %>
+          <%= render "shared/ruler" unless bucket_groups[bucket].size == 0 %>
+          <div class="py-2">
+            <%= render "budget_categories/budget_category",
+              budget_category: uncategorized,
+              show_budget_meta: true %>
+          </div>
+        <% end %>
+      <% end %>
+
+      <% if bucket_groups.values.all?(&:empty?) && !show_uncategorized %>
+        <p class="px-4 py-6 text-sm text-subdued text-center"><%= t("budgets.show.buckets.empty") %></p>
+      <% end %>
     <% end %>
 
   </div>

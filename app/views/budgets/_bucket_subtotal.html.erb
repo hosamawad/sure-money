@@ -1,0 +1,17 @@
+<%# locals: (budget:, bucket:) %>
+
+<% budgeted = budget.budgeted_by_bucket[bucket] %>
+<% actual = budget.actual_by_bucket[bucket] %>
+<% remaining = budget.available_by_bucket[bucket] %>
+
+<div class="flex items-center justify-between gap-2 px-4 py-2 flex-wrap">
+  <span class="text-xs font-medium text-secondary uppercase"><%= t("budgets.show.buckets.#{bucket}.title") %></span>
+
+  <div class="flex items-center gap-3 text-xs text-subdued privacy-sensitive">
+    <span><%= t("budgets.show.buckets.subtotal.budgeted", amount: format_money(budgeted)) %></span>
+    <span><%= t("budgets.show.buckets.subtotal.actual", amount: format_money(actual)) %></span>
+    <span class="font-medium <%= remaining.negative? ? "text-destructive" : "text-primary" %>">
+      <%= t("budgets.show.buckets.subtotal.remaining", amount: format_money(remaining)) %>
+    </span>
+  </div>
+</div>
