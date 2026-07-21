@@ -10,7 +10,7 @@
 class Insight::Deliverer
   # Insight types urgent enough to interrupt someone out of the app; the
   # calmer observational types stay in-feed only.
-  DELIVERABLE_TYPES = %w[spending_anomaly cash_flow_warning bill_upcoming price_hike stale_sync].freeze
+  DELIVERABLE_TYPES = %w[spending_anomaly cash_flow_warning bill_upcoming price_hike stale_sync duplicate_charge new_subscription].freeze
 
   # Insight priorities → ntfy priority header values (https://docs.ntfy.sh/publish/#message-priority).
   NTFY_PRIORITIES = { "high" => "high", "medium" => "default", "low" => "low" }.freeze

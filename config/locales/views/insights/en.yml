@@ -32,6 +32,8 @@ en:
       bill_upcoming: Upcoming bills
       price_hike: Price changes
       stale_sync: Connection
+      duplicate_charge: Duplicate charges
+      new_subscription: New subscriptions
     meta:
       next_n_days:
         one: Next day
@@ -51,6 +53,11 @@ en:
       idle_days:
         one: idle %{count} day
         other: idle %{count} days
+      frequency:
+        weekly: weekly
+        monthly: monthly
+        quarterly: quarterly
+        annually: annually
     actions:
       spending_anomaly: View %{category} transactions
       cash_flow_warning: Review recurring transactions
@@ -85,6 +92,8 @@ en:
       stale_sync:
         one: "%{name} hasn't synced in %{count} day"
         other: "%{name} hasn't synced in %{count} days"
+      duplicate_charge: "Possible duplicate charge: %{name} (%{amount})"
+      new_subscription: "New subscription detected: %{name}"
     templates:
       spending_anomaly:
         above: You're on pace to spend %{projected_spend} on %{category} this month, about %{deviation_pct}% more than your recent monthly average of %{baseline_spend}.
@@ -106,3 +115,5 @@ en:
       bill_upcoming: "%{name} (%{amount}) is expected to charge on %{date}."
       price_hike: "%{name} increased from %{old_amount} to %{new_amount}, a %{percent}% jump."
       stale_sync: "%{name} hasn't completed a successful sync since %{last_synced_on}, so its balances and transactions may be out of date. Check the connection in your provider settings."
+      duplicate_charge: "%{name} charged you %{amount} twice within a few days, on %{first_date} and %{second_date}. If this wasn't a recurring bill, it may be an accidental duplicate charge worth disputing."
+      new_subscription: "We spotted a new %{frequency} charge from %{name} for %{amount}."

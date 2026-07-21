@@ -21,6 +21,8 @@ class Insight < ApplicationRecord
     bill_upcoming
     price_hike
     stale_sync
+    duplicate_charge
+    new_subscription
   ].freeze
 
   enum :status, { active: "active", read: "read", dismissed: "dismissed", expired: "expired" }

@@ -63,7 +63,9 @@ class Insight::BodyWriterTest < ActiveSupport::TestCase
       "budget_at_risk.near" => { categories: "Shopping", count: 1, budget_spent_pct: 72 },
       "budget_on_track" => { spent: "$2,948.00", budgeted: "$5,200.00", budget_spent_pct: 57 },
       "bill_upcoming" => { name: "Netflix", amount: "$15.49", date: "Jul 17, 2026", days_until: 3 },
-      "price_hike" => { name: "Spotify", old_amount: "$9.99", new_amount: "$11.99", percent: 20 }
+      "price_hike" => { name: "Spotify", old_amount: "$9.99", new_amount: "$11.99", percent: 20 },
+      "duplicate_charge" => { name: "Shell Gas", amount: "$45.00", first_date: "Jul 18, 2026", second_date: "Jul 19, 2026", gap_days: 1 },
+      "new_subscription" => { name: "Disney+", amount: "$13.99", frequency: "monthly" }
     }.freeze
 
     class FakeLlmProvider
