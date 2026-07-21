@@ -1,0 +1,65 @@
+<%= content_for :previous_path, goals_onboarding_path %>
+
+<%= content_for :header_nav do %>
+  <%= render "onboardings/onboarding_nav", user: @user %>
+<% end %>
+
+<%= content_for :cancel_action do %>
+  <%= render "onboardings/logout" %>
+<% end %>
+
+<%= content_for :footer do %>
+  <%= render "layouts/shared/footer" %>
+<% end %>
+
+<div class="grow max-w-lg w-full mx-auto bg-surface flex flex-col justify-center md:py-0 py-6 px-4 md:px-0">
+  <div>
+    <div class="space-y-1 mb-6 text-center">
+      <h1 class="text-2xl font-medium md:text-2xl"><%= t(".title") %></h1>
+      <p class="text-secondary text-sm"><%= t(".subtitle") %></p>
+    </div>
+
+    <% if @detected_subscriptions.any? %>
+      <div class="bg-container rounded-lg shadow-border-xs divide-y divide-tertiary mb-4">
+        <% @detected_subscriptions.each do |recurring_transaction| %>
+          <div class="flex items-center gap-3 p-3">
+            <%= render "recurring_transactions/logo", recurring_transaction: recurring_transaction, size: "md" %>
+
+            <div class="min-w-0 grow">
+              <p class="text-sm font-medium text-primary truncate">
+                <%= recurring_transaction.merchant.present? ? recurring_transaction.merchant.name : recurring_transaction.name %>
+              </p>
+              <p class="text-xs text-secondary">
+                <%= t("recurring_transactions.frequency.#{recurring_transaction.frequency}") %>
+              </p>
+            </div>
+
+            <p class="text-sm font-medium text-primary shrink-0">
+              <%= format_money(recurring_transaction.monthly_estimated_cost.abs) %><span class="text-xs text-secondary">/<%= t(".mo") %></span>
+            </p>
+          </div>
+        <% end %>
+      </div>
+
+      <div class="bg-container-inset rounded-lg p-4 mb-6 text-center">
+        <p class="text-sm text-secondary"><%= t(".annualized_hook", amount: format_money(@total_annualized_cost.abs)) %></p>
+      </div>
+    <% else %>
+      <div class="bg-container rounded-lg shadow-border-xs p-8 text-center mb-6">
+        <p class="text-secondary text-sm"><%= t(".empty_title") %></p>
+        <p class="text-subdued text-xs mt-1"><%= t(".empty_description") %></p>
+      </div>
+    <% end %>
+
+    <%= form_with model: @user do |form| %>
+      <%= form.hidden_field :redirect_to, value: "budget" %>
+      <%= form.hidden_field :set_onboarding_subscriptions_at, value: Time.current %>
+
+      <%= render DS::Button.new(
+        text: t(".submit"),
+        type: :submit,
+        full_width: true
+      ) %>
+    <% end %>
+  </div>
+</div>
