@@ -19,7 +19,8 @@ class PagesController < ApplicationController
     "outflows_donut"     => { col_span: "single", grow: false, min_height: 0 },
     "investment_summary" => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
     "net_worth_chart"    => { col_span: "single", grow: true,  min_height: 208, width_toggle: true },
-    "balance_sheet"      => { col_span: "single", grow: false, min_height: 0, width_toggle: true }
+    "balance_sheet"      => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+    "spend_by_month"     => { col_span: "full",   grow: true,  min_height: 208, width_toggle: true }
   }.freeze
 
   # Selectable height presets (px) for grow widgets.
@@ -48,6 +49,10 @@ class PagesController < ApplicationController
 
     @cashflow_sankey_data = build_cashflow_sankey_data(net_totals, income_totals, expense_totals, family_currency)
     @outflows_data = build_outflows_donut_data(net_totals)
+    @monthly_spend_data = IncomeStatement::MonthlySpendSeries.new(
+      Current.family,
+      account_ids: Current.user&.finance_accounts&.pluck(:id)
+    ).call
     @feed_insights = Current.family.insights.visible.ordered.limit(3)
     @current_budget = Budget.find_or_bootstrap(Current.family, start_date: Date.current, user: Current.user)
     @upcoming_recurring_transactions = upcoming_recurring_transactions
@@ -186,6 +191,15 @@ class PagesController < ApplicationController
           layout: section_layout("balance_sheet"),
           locals: { balance_sheet: @balance_sheet },
           visible: @accounts.any?,
+          collapsible: true
+        },
+        {
+          key: "spend_by_month",
+          title: "pages.dashboard.spend_by_month.title",
+          partial: "pages/dashboard/spend_by_month",
+          layout: section_layout("spend_by_month"),
+          locals: { monthly_spend_data: @monthly_spend_data },
+          visible: @accounts.any? && @monthly_spend_data.any? { |m| !m.amount.zero? },
           collapsible: true
         }
       ]

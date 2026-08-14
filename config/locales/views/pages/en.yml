@@ -106,6 +106,8 @@ en:
         categories: "Categories"
         value: "Value"
         weight: "Weight"
+      spend_by_month:
+        title: "Spend by month"
       investment_summary:
         title: "Investments"
         total_return: "Total Return"

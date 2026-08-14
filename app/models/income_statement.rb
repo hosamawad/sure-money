@@ -190,10 +190,38 @@ class IncomeStatement
     def totals_for_period(period)
       @totals_for_period ||= {}
       @totals_for_period[period_cache_key(period)] ||=
-        totals_query(
-          transactions_scope: family.transactions.visible.excluding_pending.in_period(period),
-          date_range: period.date_range
+        net_totals_by_category(
+          totals_query(
+            transactions_scope: family.transactions.visible.excluding_pending.in_period(period),
+            date_range: period.date_range
+          )
         )
+    end
+
+    # Nets refunds against charges within the same category before rows get split
+    # by classification (expense/income). Without this, a charge and a same-category
+    # refund land in two separate rows (one "expense", one "income") and callers that
+    # sum by classification (expense_totals/income_totals) would show the refund as
+    # extra income instead of reducing the expense — e.g. a $50 charge + $20 refund
+    # would show as $50 expense + $20 income instead of $30 net expense.
+    def net_totals_by_category(totals)
+      totals.group_by { |t| [ t.category_id, t.parent_category_id, t.is_uncategorized_investment ] }
+            .filter_map do |(category_id, parent_category_id, is_uncategorized_investment), rows|
+        expense_total = rows.select { |t| t.classification == "expense" }.sum(&:total)
+        income_total = rows.select { |t| t.classification == "income" }.sum(&:total)
+        net = expense_total - income_total
+
+        next if net.zero?
+
+        Totals::TotalsRow.new(
+          category_id: category_id,
+          parent_category_id: parent_category_id,
+          is_uncategorized_investment: is_uncategorized_investment,
+          classification: net >= 0 ? "expense" : "income",
+          total: net.abs,
+          transactions_count: rows.sum(&:transactions_count)
+        )
+      end
     end
 
     def family_stats(interval: "month")

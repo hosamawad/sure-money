@@ -1,0 +1,18 @@
+<%# locals: (monthly_spend_data:, **args) %>
+
+<div id="spend-by-month-chart">
+  <% if monthly_spend_data.any? { |m| !m.amount.zero? } %>
+    <div
+      class="w-full min-h-52 privacy-sensitive"
+      style="height: var(--dash-widget-h, 13rem);"
+      data-controller="bar-chart"
+      data-bar-chart-data-value="<%= monthly_spend_data.map(&:to_h).to_json %>"
+      data-bar-chart-currency-value="<%= Current.family.currency %>"
+      data-bar-chart-transactions-path-value="<%= transactions_path %>"
+    ></div>
+  <% else %>
+    <div class="w-full h-full flex items-center justify-center px-4">
+      <p class="text-secondary text-sm"><%= t("pages.dashboard.net_worth_chart.data_not_available") %></p>
+    </div>
+  <% end %>
+</div>
