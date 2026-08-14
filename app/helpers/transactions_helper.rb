@@ -24,6 +24,29 @@ module TransactionsHelper
     entry.split_child? && Current.user.show_split_grouped? && params_grouped == "true"
   end
 
+  SORT_DEFAULT_DIRECTIONS = { "date" => "desc", "amount" => "desc", "name" => "asc", "category" => "asc" }.freeze
+
+  # Renders a clickable column-header sort control. Clicking an inactive column
+  # sorts by it using that column's sensible default direction; clicking the
+  # active column toggles asc/desc.
+  def sortable_transactions_header(label, column, classes: nil)
+    active = @sort_by == column
+    next_direction = active ? (@direction == "asc" ? "desc" : "asc") : SORT_DEFAULT_DIRECTIONS.fetch(column, "asc")
+
+    url = transactions_path(
+      request.query_parameters.merge(sort_by: column, direction: next_direction).except("page")
+    )
+
+    content_tag(:a, href: url, class: class_names("flex items-center gap-1 hover:text-primary", classes)) do
+      concat content_tag(:span, label)
+      if active
+        concat icon(@direction == "asc" ? "chevron-up" : "chevron-down", size: "xs", class: "text-primary")
+      else
+        concat icon("arrow-up-down", size: "xs", class: "text-secondary opacity-0 group-hover:opacity-100")
+      end
+    end
+  end
+
   # ---- Transaction extra details helpers ----
   # Returns a structured hash describing extra details for a transaction.
   # Input can be a Transaction or an Entry (responds_to :transaction).

@@ -15,6 +15,11 @@ class Transaction::Search
   attribute :merchants, array: true
   attribute :tags, array: true
   attribute :active_accounts_only, :boolean, default: true
+  attribute :sort_by, :string
+  attribute :direction, :string
+
+  SORTABLE_COLUMNS = %w[date name category amount].freeze
+  SORT_DIRECTIONS = %w[asc desc].freeze
 
   attr_reader :family, :accessible_account_ids
 
@@ -42,6 +47,7 @@ class Transaction::Search
       query = EntrySearch.apply_date_filters(query, start_date, end_date)
       query = EntrySearch.apply_amount_filter(query, amount, amount_operator)
       query = EntrySearch.apply_accounts_filter(query, accounts, account_ids)
+      query = apply_sort(query)
 
       query
     end
@@ -53,7 +59,7 @@ class Transaction::Search
   def totals
     @totals ||= begin
       Rails.cache.fetch("transaction_search_totals/v2/#{cache_key_base}") do
-        scope = transactions_scope
+        scope = transactions_scope.reorder(nil).where(entries: { excluded: false })
 
         # Exclude tax-advantaged accounts from totals calculation
         tax_advantaged_ids = family.tax_advantaged_account_ids
@@ -101,7 +107,7 @@ class Transaction::Search
   def cache_key_base
     [
       family.id,
-      Digest::SHA256.hexdigest(attributes.sort.to_h.to_json), # cached by filters
+      Digest::SHA256.hexdigest(attributes.except("sort_by", "direction").sort.to_h.to_json), # cached by filters (sort doesn't affect totals)
       family.entries_cache_version,
       Digest::SHA256.hexdigest(family.tax_advantaged_account_ids.sort.to_json), # stable across processes
       accessible_account_ids ? Digest::SHA256.hexdigest(accessible_account_ids.sort.to_json) : "all"
@@ -206,6 +212,23 @@ class Transaction::Search
         query.excluding_pending
       else
         query
+      end
+    end
+
+    def apply_sort(query)
+      column = SORTABLE_COLUMNS.include?(sort_by) ? sort_by : "date"
+      dir = SORT_DIRECTIONS.include?(direction) ? direction : "desc"
+
+      case column
+      when "amount"
+        query.order(Arel.sql("entries.amount #{dir}, entries.id #{dir}"))
+      when "name"
+        query.order(Arel.sql("entries.name #{dir}, entries.id #{dir}"))
+      when "category"
+        query.left_joins(:category)
+             .order(Arel.sql("categories.name #{dir} NULLS LAST, entries.id #{dir}"))
+      else
+        query.order(Arel.sql("entries.date #{dir}, entries.id #{dir}"))
       end
     end
 end

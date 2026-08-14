@@ -21,3 +21,17 @@ export function buildCategoryTransactionsUrl({
   if (endDate) params.append("q[end_date]", endDate);
   return `${basePath}?${params.toString()}`;
 }
+
+// Builds a relative deep link to the transactions index filtered by a date
+// range only (no category). Used by the dashboard's monthly spend chart to
+// drill into a given month's transactions.
+export function buildDateRangeTransactionsUrl({
+  startDate,
+  endDate,
+  basePath = "/transactions",
+}) {
+  const params = new URLSearchParams();
+  if (startDate) params.append("q[start_date]", startDate);
+  if (endDate) params.append("q[end_date]", endDate);
+  return `${basePath}?${params.toString()}`;
+}

@@ -14,11 +14,16 @@ class TransactionsController < ApplicationController
 
   def index
     @q = search_params
+    @sort_by = params[:sort_by].presence_in(Transaction::Search::SORTABLE_COLUMNS) || "date"
+    @direction = params[:direction].presence_in(Transaction::Search::SORT_DIRECTIONS) || "desc"
     accessible_account_ids = Current.user.accessible_accounts.pluck(:id)
-    @search = Transaction::Search.new(Current.family, filters: @q, accessible_account_ids: accessible_account_ids)
+    @search = Transaction::Search.new(
+      Current.family,
+      filters: @q.merge(sort_by: @sort_by, direction: @direction),
+      accessible_account_ids: accessible_account_ids
+    )
 
     base_scope = @search.transactions_scope
-                       .reverse_chronological
                        .includes(
                          { entry: :account },
                          :category, :merchant, :tags,
@@ -546,6 +551,8 @@ class TransactionsController < ApplicationController
         params_to_restore[:q] = stored_params["q"].presence || {}
         params_to_restore[:page] = stored_params["page"].presence || 1
         params_to_restore[:per_page] = stored_params["per_page"].presence || 50
+        params_to_restore[:sort_by] = stored_params["sort_by"] if stored_params["sort_by"].present?
+        params_to_restore[:direction] = stored_params["direction"] if stored_params["direction"].present?
 
         redirect_to transactions_path(params_to_restore)
       else
@@ -553,14 +560,16 @@ class TransactionsController < ApplicationController
           prev_transaction_page_params: {
             q: search_params,
             page: params[:page],
-            per_page: params[:per_page]
+            per_page: params[:per_page],
+            sort_by: params[:sort_by],
+            direction: params[:direction]
           }
         )
       end
     end
 
     def should_restore_params?
-      request.query_parameters.blank? && (stored_params["q"].present? || stored_params["page"].present? || stored_params["per_page"].present?)
+      request.query_parameters.blank? && (stored_params["q"].present? || stored_params["page"].present? || stored_params["per_page"].present? || stored_params["sort_by"].present? || stored_params["direction"].present?)
     end
 
     def stored_params
