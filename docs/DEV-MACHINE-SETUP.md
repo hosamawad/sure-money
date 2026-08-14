@@ -16,6 +16,13 @@ one place.
 | Secrets (`.env`) | **not** git. The bootstrap script generates fresh dev secrets. |
 | Database | not copied. `bin/dev-bootstrap` creates an empty one. |
 | Docker images | rebuilt locally from the `Dockerfile`. |
+| `compose.yml` | gitignored. Seeded from the tracked `compose.dev.yml`. |
+
+> **Don't start from `compose.example.yml`.** That upstream file pulls
+> `ghcr.io/we-promise/sure:stable`, a prebuilt image that does not contain this
+> fork's code — the app would come up looking fine while running none of your
+> work. `compose.dev.yml` builds from the local `Dockerfile` instead, and
+> `bin/dev-bootstrap` uses it automatically.
 
 Nothing else is machine-specific. The one host path that used to be hardcoded
 (the backup directory) now reads `BACKUP_DIR` from `.env`.

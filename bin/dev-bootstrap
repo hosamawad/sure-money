@@ -18,6 +18,15 @@ die() { printf '\033[1;31mError:\033[0m %s\n' "$1" >&2; exit 1; }
 command -v docker >/dev/null || die "Docker is not installed. Install Docker Desktop first."
 docker info >/dev/null 2>&1 || die "Docker is installed but not running. Start Docker Desktop and re-run."
 
+# compose.yml is gitignored so each machine can diverge, which means a fresh
+# clone has none. Seed it from the tracked baseline rather than from
+# compose.example.yml -- the example pulls the upstream prebuilt image and would
+# quietly run stock Sure instead of this fork.
+if [[ ! -f compose.yml ]]; then
+  log "No compose.yml — seeding from compose.dev.yml"
+  cp compose.dev.yml compose.yml
+fi
+
 if [[ "${1:-}" == "--reset" ]]; then
   log "Destroying the dev database and storage volumes"
   docker compose down -v
