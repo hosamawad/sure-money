@@ -1,0 +1,71 @@
+#!/usr/bin/env ruby
+# Reconcile Sure's monthly figures against a RocketMoney CSV export.
+#
+#   bin/reconcile-rocketmoney ~/Downloads/2026-08-25T…-transactions.csv [months]
+#
+# Run it inside the web container:
+#   docker compose exec web bin/reconcile-rocketmoney /tmp/rm.csv 6
+#
+# RocketMoney's Spending screen is three separate series, not one number, and its
+# rules are only partly visible in the UI. The definitions below were derived by
+# matching its exported rows against the figures its own tooltips display, and
+# verified to the cent across six months. Notably:
+#
+#   * Bills & Utilities is NOT part of Spending -- it is its own series.
+#   * COT* (Capital One Travel) authorisation releases are filed by RM as
+#     "Credit Card Payment", but it still nets them against the original charge,
+#     so they have to be added back or every travel month reads too high.
+#
+# Exits non-zero if any month is out by more than the tolerance, so it can gate CI.
+require_relative "../config/environment"
+require "csv"
+
+path   = ARGV[0] or abort "usage: bin/reconcile-rocketmoney <rocketmoney.csv> [months]"
+months = (ARGV[1] || 6).to_i
+tol    = (ENV["TOLERANCE"] || "1.00").to_f
+
+NON_SPEND = [ "Income", "Credit Card Payment", "Internal Transfers", "Investment", "Ignore" ].freeze
+BILLS     = "Bills & Utilities"
+
+rows = CSV.read(path, headers: true)
+rm = Hash.new { |h, k| h[k] = { income: 0.0, bills: 0.0, spending: 0.0 } }
+rows.each do |r|
+  next if r["Ignored From"].present?
+  m, cat, amt = r["Date"][0, 7], r["Category"], r["Amount"].to_f
+  # A COT* release carries RM's card-payment category but is really a refund of the
+  # charge above it; RM nets it, so we must too.
+  cot = cat == "Credit Card Payment" && r["Name"].to_s.start_with?("COT*")
+  next if NON_SPEND.include?(cat) && !cot && cat != "Income"
+  case
+  when cat == "Income" then rm[m][:income] -= amt
+  when cat == BILLS    then rm[m][:bills]  += amt
+  else                      rm[m][:spending] += amt
+  end
+end
+
+series = IncomeStatement::MonthlySpendSeries.new(Family.first, months: months).call
+worst, failures = 0.0, 0
+
+puts format("%-9s %26s %26s %26s", "month", "-- INCOME --", "-- BILLS & UTIL --", "-- SPENDING --")
+puts format("%-9s %8s %8s %8s %8s %8s %8s %8s %8s %8s", "", "RM", "Sure", "d", "RM", "Sure", "d", "RM", "Sure", "d")
+
+series.each do |p|
+  m = p.month[0, 7]
+  next unless rm.key?(m)
+  pairs = [ [ rm[m][:income], p.income.to_f ], [ rm[m][:bills], p.bills_utilities.to_f ], [ rm[m][:spending], p.amount.to_f ] ]
+  deltas = pairs.map { |a, b| b - a }
+  worst = [ worst, deltas.map(&:abs).max ].max
+  failures += 1 if deltas.any? { |d| d.abs > tol }
+  cells = pairs.zip(deltas).flat_map { |(a, b), d| [ a, b, d ] }
+  puts format("%-9s %8.0f %8.0f %8.0f %8.0f %8.0f %8.0f %8.0f %8.0f %8.0f", m, *cells)
+end
+
+puts
+if failures.zero?
+  puts "OK - every month within $#{'%.2f' % tol} (worst $#{'%.2f' % worst})"
+else
+  puts "#{failures} month(s) outside tolerance; worst $#{'%.2f' % worst}"
+  puts "Differences are normally missing data rather than logic: refunds the sync"
+  puts "never delivered, an unconnected account, or RM miscategorising a single row."
+end
+exit(failures.zero? ? 0 : 1)

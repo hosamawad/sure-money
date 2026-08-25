@@ -66,6 +66,8 @@ export default class extends Controller {
       month: d.month,
       month_formatted: d.month_formatted,
       amount: Number(d.amount),
+      income: Number(d.income ?? 0),
+      bills_utilities: Number(d.bills_utilities ?? 0),
       start_date: d.start_date,
       end_date: d.end_date,
       color: MONTH_COLORS[new Date(`${d.month}T00:00:00`).getMonth() % MONTH_COLORS.length],
@@ -221,14 +223,28 @@ export default class extends Controller {
     this._d3Tooltip
       .html(
         `
-        <div class="text-xs text-secondary mb-1">${d.month_formatted}</div>
-        <div class="font-medium tabular-nums text-primary">${this._formatCurrency(d.amount)}</div>
-        <div class="text-xs text-secondary mt-1">Click to view transactions</div>
+        <div class="text-xs text-secondary mb-2">${d.month_formatted}</div>
+        ${this._tooltipRow("Income", d.income, "var(--color-green-500)")}
+        ${this._tooltipRow("Bills &amp; Utilities", d.bills_utilities, "var(--color-gray-400)")}
+        ${this._tooltipRow("Spending", d.amount, d.color)}
+        <div class="text-xs text-secondary mt-2">Click to view transactions</div>
       `,
       )
       .style("opacity", 1)
       .style("left", `${adjustedX}px`)
       .style("top", `${event.pageY - 10}px`);
+  }
+
+  // Income, bills and spending are reported separately -- the same three series
+  // RocketMoney shows -- so a month can be compared line by line rather than as one
+  // blended number.
+  _tooltipRow(label, value, color) {
+    return `
+      <div class="flex items-center gap-2 text-sm">
+        <span style="background:${color}" class="w-2 h-2 rounded-full shrink-0"></span>
+        <span class="text-secondary">${label}</span>
+        <span class="ml-auto font-medium tabular-nums text-primary">${this._formatCurrency(value)}</span>
+      </div>`;
   }
 
   _hideTooltip() {
