@@ -224,7 +224,10 @@ class Account::ProviderImportAdapter
         auto_category = account.family.investment_contributions_category
       elsif account.accountable_type == "Loan" && amount.negative?
         auto_kind = "loan_payment"
-      elsif account.accountable_type == "CreditCard" && amount.negative?
+      elsif account.accountable_type == "CreditCard" && amount.negative? && Transaction.card_payment_name?(name)
+        # Only an actual payment. A negative amount on a card is just as likely to
+        # be a merchant refund, and typing that as cc_payment drops it from spending
+        # so the refund never lands. See Transaction::CARD_PAYMENT_NAME_PATTERNS.
         auto_kind = "cc_payment"
       end
       auto_kind ||= kind.presence

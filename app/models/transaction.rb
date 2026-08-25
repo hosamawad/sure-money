@@ -80,6 +80,30 @@ class Transaction < ApplicationRecord
   # Used for search filters, rule conditions, and UI display.
   TRANSFER_KINDS = %w[funds_movement cc_payment loan_payment investment_contribution].freeze
 
+  # A credit-card balance goes down for two unrelated reasons: the card was paid,
+  # or a merchant refunded a purchase. Both are negative, so amount alone cannot
+  # tell them apart -- only the description can. Anything matching these reads as
+  # a payment; everything else negative on a card is a merchant credit and must
+  # stay `standard` so it nets against the charge it reverses.
+  #
+  # Getting this wrong is silent and one-directional: a refund typed as a payment
+  # is dropped from spending entirely, so the money never comes back and the month
+  # reads high. Matched case-insensitively against the transaction name.
+  CARD_PAYMENT_NAME_PATTERNS = [
+    "autopay", "automatic payment", "mobile payment", "online payment",
+    "payment - thank you", "payment thank you", "thank you", "crcardpmt",
+    "credit card payment", "card payment", "cardpmt", "des:ach pmt",
+    "removal of credit balance", "electronic payment", "epay", "bill payment",
+    # Providers abbreviate heavily -- Capital One sends "MOBILE PYMT" / "AUTOPAY PYMT".
+    "pymt", "pmt "
+  ].freeze
+
+  def self.card_payment_name?(name)
+    return false if name.blank?
+    downcased = name.to_s.downcase
+    CARD_PAYMENT_NAME_PATTERNS.any? { |pattern| downcased.include?(pattern) }
+  end
+
   # Kinds excluded from budget/income-statement analytics.
   # loan_payment and investment_contribution are intentionally NOT here —
   # they represent real cash outflow from a budgeting perspective.
